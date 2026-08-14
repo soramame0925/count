@@ -209,7 +209,6 @@ function render(){
   if (view.page === "works") renderWorks();
   else if (view.page === "work") renderWork();
   else renderTrack();
-  syncNav();
 }
 
 function renderWorks(){
@@ -358,30 +357,51 @@ function syncSheet(){
   if (sheet) sheet.classList.toggle("padbottom", !vv || vv.height >= window.innerHeight - 40);
 }
 if (vv){ vv.addEventListener("resize", syncSheet); vv.addEventListener("scroll", syncSheet); }
-function closeSheet(){ $scrim.innerHTML=""; $scrim.className=""; $scrim.style.height=""; $scrim.style.top=""; }
+/* ---------------- back gesture: one history entry per screen ---------------- */
+let sheetEntry = false, pendingPop = false, suppressPop = 0, suppressTimer = null;
+function suppress(n){ suppressPop += n; clearTimeout(suppressTimer); suppressTimer = setTimeout(function(){ suppressPop = 0; }, 600); }
+const sheetOpen = () => !!$scrim.className;
+function pushEntry(kind){ try{ history.pushState({ tc:kind }, ""); }catch(e){} }
+
+function closeSheetDOM(){ $scrim.innerHTML=""; $scrim.className=""; $scrim.style.height=""; $scrim.style.top=""; }
+function closeSheet(){
+  closeSheetDOM();
+  if (sheetEntry && !pendingPop){
+    pendingPop = true;
+    setTimeout(function(){
+      if (!pendingPop) return;               // another sheet or a page took over the entry
+      pendingPop = false; sheetEntry = false; suppress(1);
+      try{ history.back(); }catch(e){}
+    }, 0);
+  }
+}
 function openSheet(html, onMount){
   $scrim.className = "scrim";
   $scrim.innerHTML = '<div class="sheet"><div class="handle"></div>'+html+'</div>';
   $scrim.onclick = e => { if (e.target === $scrim) closeSheet(); };
-  syncSheet(); syncNav();
+  if (pendingPop) pendingPop = false;        // reuse the entry of the sheet just closed
+  else if (!sheetEntry){ pushEntry("s"); sheetEntry = true; }
+  syncSheet();
   if (onMount) onMount($scrim.querySelector(".sheet"));
 }
-
-/* ---------------- Android back gesture ---------------- */
-let armed = 0, exitGuard = false;
-const sheetOpen = () => !!$scrim.className;
-const navDepth = () => (view.page !== "works" ? 1 : 0) + (sheetOpen() ? 1 : 0);
-function syncNav(){
-  if (armed === 0 && navDepth() > 0){
-    try{ history.pushState({ tc:1 }, ""); armed = 1; }catch(e){}
-  }
+/* move to a deeper screen */
+function goPage(nv){
+  if (pendingPop){ pendingPop = false; sheetEntry = false; try{ history.replaceState({tc:"p"}, ""); }catch(e){} }
+  else pushEntry("p");
+  view = nv; render(); window.scrollTo(0,0);
+}
+/* move up a level after deleting the current screen */
+function upPage(nv){
+  const n = pendingPop ? 2 : 1;
+  pendingPop = false; sheetEntry = false;
+  view = nv; render();
+  suppress(1); try{ history.go(-n); }catch(e){}
 }
 window.addEventListener("popstate", function(){
-  armed = 0;
-  if (sheetOpen()){ closeSheet(); syncNav(); return; }
+  if (suppressPop > 0){ suppressPop--; return; }
+  if (sheetOpen()){ sheetEntry = false; pendingPop = false; closeSheetDOM(); return; }
   if (view.page === "track"){ view = { page:"work", workId:view.workId, trackId:null, edit:false }; render(); return; }
   if (view.page === "work"){ view = { page:"works", workId:null, trackId:null, edit:false }; render(); return; }
-  if (!exitGuard){ exitGuard = true; setTimeout(()=>{ exitGuard = false; }, 600); history.back(); }
 });
 function askText(o){
   const chips = (o.chips && o.chips.length)
@@ -414,8 +434,7 @@ function addTrack(name){
   const w = work();
   const t = { id:uid(), name, items:[] };
   w.tracks.push(t); remember("namePresets", name); save();
-  view = { page:"track", workId:w.id, trackId:t.id, edit:false };
-  render(); window.scrollTo(0,0);
+  goPage({ page:"track", workId:w.id, trackId:t.id, edit:false });
 }
 function addItem(name){
   const t = track();
@@ -452,6 +471,7 @@ function trackSetsSheet(){
 /* ---------------- menus ---------------- */
 function mainMenu(){
   openSheet('<h3>設定</h3>'+
+    '<div class="label">バージョン 5</div>'+
     '<button class="menuitem" data-a="p-manage" data-l="namePresets">よく使うトラック名<span class="m">'+data.namePresets.length+'</span></button>'+
     '<button class="menuitem" data-a="p-manage" data-l="itemPresets">よく使う項目名<span class="m">'+data.itemPresets.length+'</span></button>'+
     '<button class="menuitem" data-a="export">データを書き出す<span class="m">バックアップ</span></button>'+
@@ -502,8 +522,7 @@ function importSheet(){
           const o = JSON.parse(el.querySelector("#ta").value.trim());
           if (!o || !Array.isArray(o.works)) throw 0;
           data = migrate(o); closeSheet();
-          view = { page:"works", workId:null, trackId:null, edit:false };
-          save(); render(); showToast("読み込みました", false);
+          save(); upPage({ page:"works", workId:null, trackId:null, edit:false }); showToast("読み込みました", false);
         }catch(e){ el.querySelector("#go").textContent = "形式が違います。確認してください"; }
       };
     });
@@ -519,14 +538,14 @@ document.addEventListener("click", e => {
 
   switch(a){
     case "undo": undo(); break;
-    case "home": view = { page:"works", workId:null, trackId:null, edit:false }; closeSheet(); render(); break;
-    case "back-work": view = { page:"work", workId:view.workId, trackId:null, edit:false }; closeSheet(); render(); break;
+    case "home": history.back(); break;
+    case "back-work": history.back(); break;
     case "toggle-edit": view.edit = !view.edit; render(); break;
     case "menu": mainMenu(); break;
     case "work-menu": workMenu(); break;
     case "track-menu": trackMenu(); break;
-    case "open-work": view = { page:"work", workId:data.works[i].id, trackId:null, edit:false }; render(); window.scrollTo(0,0); break;
-    case "open-track": view = { page:"track", workId:w.id, trackId:w.tracks[i].id, edit:false }; render(); window.scrollTo(0,0); break;
+    case "open-work": goPage({ page:"work", workId:data.works[i].id, trackId:null, edit:false }); break;
+    case "open-track": goPage({ page:"track", workId:w.id, trackId:w.tracks[i].id, edit:false }); break;
 
     case "inc": bump(i, 1); break;
     case "dec": bump(i, -1); break;
@@ -534,7 +553,7 @@ document.addEventListener("click", e => {
     /* works */
     case "w-add": askText({ title:"作品を追加", placeholder:"作品タイトル", ok:"追加する", onSubmit:v => {
         const nw = { id:uid(), title:v, tracks:[] }; data.works.push(nw); save();
-        view = { page:"work", workId:nw.id, trackId:null, edit:false }; render(); }}); break;
+        goPage({ page:"work", workId:nw.id, trackId:null, edit:false }); }}); break;
     case "w-rename": askText({ title:"タイトルを変更", value:data.works[i].title,
         onSubmit:v => { data.works[i].title = v; save(); render(); }}); break;
     case "w-rename-cur": closeSheet(); askText({ title:"タイトルを変更", value:w.title,
@@ -542,7 +561,7 @@ document.addEventListener("click", e => {
     case "w-del": confirmSheet("「"+data.works[i].title+"」を削除", "トラックと記録も消えます。", "削除する",
         () => { data.works.splice(i,1); save(); render(); }); break;
     case "w-del-cur": closeSheet(); confirmSheet("「"+w.title+"」を削除", "トラックと記録も消えます。", "削除する",
-        () => { data.works = data.works.filter(x=>x.id!==w.id); view={page:"works",workId:null,trackId:null,edit:false}; save(); render(); }); break;
+        () => { data.works = data.works.filter(x=>x.id!==w.id); save(); upPage({page:"works",workId:null,trackId:null,edit:false}); }); break;
     case "w-reset-cur": closeSheet(); confirmSheet("カウントを0に戻す", "「"+w.title+"」のすべての項目が0になります。", "0に戻す",
         () => { w.tracks.forEach(x => x.items.forEach(it => it.count = 0)); save(); render(); }); break;
     case "w-up": [data.works[i-1],data.works[i]]=[data.works[i],data.works[i-1]]; save(); render(); break;
@@ -561,7 +580,7 @@ document.addEventListener("click", e => {
     case "t-del": confirmSheet("「"+w.tracks[i].name+"」を削除", "項目と記録も消えます。", "削除する",
         () => { w.tracks.splice(i,1); save(); render(); }); break;
     case "t-del-cur": closeSheet(); confirmSheet("「"+t.name+"」を削除", "項目と記録も消えます。", "削除する",
-        () => { w.tracks = w.tracks.filter(x=>x.id!==t.id); view={page:"work",workId:w.id,trackId:null,edit:false}; save(); render(); }); break;
+        () => { w.tracks = w.tracks.filter(x=>x.id!==t.id); save(); upPage({page:"work",workId:w.id,trackId:null,edit:false}); }); break;
     case "t-up": [w.tracks[i-1],w.tracks[i]]=[w.tracks[i],w.tracks[i-1]]; save(); render(); break;
     case "t-down": [w.tracks[i+1],w.tracks[i]]=[w.tracks[i],w.tracks[i+1]]; save(); render(); break;
 

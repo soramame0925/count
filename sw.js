@@ -1,4 +1,4 @@
-const CACHE = "track-counter-v4";
+const CACHE = "track-counter-v5";
 const ASSETS = [
   "./",
   "./index.html",
