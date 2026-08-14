@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,208 +13,118 @@
 <title>トラックカウンター</title>
 <style>
   :root{
-    --ink:#16131f;
-    --panel:#221d2e;
-    --panel-2:#2b2439;
-    --line:#3a3150;
-    --text:#ede7f3;
-    --muted:#9c93ae;
-    --amber:#f0b45e;
-    --amber-dim:#8a6a34;
-    --danger:#e2707a;
+    --ink:#16131f;--panel:#221d2e;--panel-2:#2b2439;--line:#3a3150;
+    --text:#ede7f3;--muted:#9c93ae;--amber:#f0b45e;--danger:#e2707a;
     --mono:ui-monospace,"SF Mono",SFMono-Regular,"DejaVu Sans Mono","Roboto Mono",monospace;
     --sans:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",YuGothic,"Noto Sans JP","Segoe UI",sans-serif;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
-  body{
-    margin:0;
-    background:
-      radial-gradient(120% 60% at 50% 0%, #241d33 0%, var(--ink) 60%) fixed,
-      var(--ink);
-    color:var(--text);
-    font-family:var(--sans);
-    font-size:16px;
-    line-height:1.5;
-    overscroll-behavior-y:contain;
-    -webkit-user-select:none;user-select:none;
-  }
+  body{margin:0;background:radial-gradient(120% 60% at 50% 0%, #241d33 0%, var(--ink) 60%) fixed, var(--ink);
+    color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.5;
+    overscroll-behavior-y:contain;-webkit-user-select:none;user-select:none}
   button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
   input,textarea{font:inherit;-webkit-user-select:text;user-select:text}
+  #app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 
-  #app{
-    max-width:560px;margin:0 auto;min-height:100%;
-    display:flex;flex-direction:column;
-    padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  }
-
-  /* ---- top bar ---- */
-  .topbar{
-    position:sticky;top:0;z-index:20;
-    background:linear-gradient(to bottom,rgba(22,19,31,.96) 70%,rgba(22,19,31,0));
-    padding:14px 16px 12px;
-    display:flex;align-items:flex-start;gap:10px;
-  }
+  .topbar{position:sticky;top:0;z-index:20;background:var(--ink);padding:14px 16px 10px;
+    display:flex;align-items:flex-start;gap:10px}
   .topbar .grow{flex:1;min-width:0}
-  .eyebrow{
-    font-size:11px;letter-spacing:.18em;text-transform:uppercase;
-    color:var(--muted);font-family:var(--mono);
-  }
-  .title{
-    font-size:22px;font-weight:700;letter-spacing:.01em;margin-top:2px;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  .iconbtn{
-    width:44px;height:44px;border-radius:14px;
-    display:grid;place-items:center;
-    background:var(--panel);color:var(--text);
-    border:1px solid var(--line);
-    font-size:14px;flex:none;
-  }
+  .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+    font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .title{font-size:22px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .iconbtn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
+    background:var(--panel);color:var(--text);border:1px solid var(--line);flex:none}
   .iconbtn.on{background:var(--amber);color:#1b1424;border-color:var(--amber)}
   .iconbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-  /* ---- totals strip ---- */
-  .strip{
-    display:flex;gap:18px;padding:0 18px 14px;color:var(--muted);
-    font-size:12px;font-family:var(--mono);letter-spacing:.08em;
-  }
-  .strip b{color:var(--text);font-size:14px;font-weight:600}
+  .strip{display:flex;gap:14px;flex-wrap:wrap;padding:2px 18px 12px;color:var(--muted);
+    font-size:12px;font-family:var(--mono);letter-spacing:.04em}
+  .strip em{font-style:normal;color:var(--text);font-size:14px;font-weight:600}
 
-  main{flex:1;padding:0 12px 140px}
+  main{flex:1;padding:0 12px 150px}
 
-  /* ---- rows ---- */
-  .row{
-    display:flex;align-items:stretch;
-    background:var(--panel);
-    border:1px solid var(--line);
-    border-radius:18px;margin-bottom:10px;overflow:hidden;
-    min-height:88px;
-  }
-  .minus{
-    width:82px;flex:none;
-    display:grid;place-items:center;
-    background:rgba(255,255,255,.035);
-    border-right:1px solid var(--line);
-    color:var(--muted);
-  }
+  .row{display:flex;align-items:stretch;background:var(--panel);border:1px solid var(--line);
+    border-radius:18px;margin-bottom:10px;overflow:hidden;min-height:84px}
+  .minus{width:78px;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.035);
+    border-right:1px solid var(--line);color:var(--muted)}
   .minus:active{background:rgba(255,255,255,.09)}
   .minus .glyph{width:26px;height:3px;border-radius:3px;background:currentColor}
-  .tap{
-    flex:1;min-width:0;display:flex;align-items:center;gap:12px;
-    padding:14px 18px;text-align:left;
-  }
+  .tap{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 16px;text-align:left}
   .tap:active{background:rgba(240,180,94,.09)}
-  .name{
-    flex:1;min-width:0;font-size:17px;font-weight:600;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  }
-  .sub{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px;white-space:nowrap}
-  .count{
-    font-family:var(--mono);font-size:40px;font-weight:600;
-    font-variant-numeric:tabular-nums;letter-spacing:-.02em;
-    color:var(--amber);line-height:1;flex:none;
-  }
+  .name{flex:1;min-width:0;font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sub{font-size:12px;color:var(--muted);font-weight:400;margin-top:3px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);letter-spacing:.02em}
+  .sub em{font-style:normal;color:#cec5de}
+  .count{font-family:var(--mono);font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;
+    letter-spacing:-.02em;color:var(--amber);line-height:1;flex:none}
   .count.zero{color:#5a5170}
   .count.bump{animation:bump .22s ease-out}
   @keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
   .chev{color:var(--muted);flex:none}
   .chev svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 
-  /* ---- edit mode ---- */
   .row.editing{min-height:0}
   .editrow{display:flex;align-items:center;width:100%;padding:10px 10px 10px 16px;gap:6px}
   .editrow .name{font-size:16px}
-  .ebtn{
-    width:42px;height:42px;border-radius:12px;flex:none;
-    display:grid;place-items:center;background:var(--panel-2);color:var(--muted);
-  }
+  .ebtn{width:42px;height:42px;border-radius:12px;flex:none;display:grid;place-items:center;
+    background:var(--panel-2);color:var(--muted)}
   .ebtn:active{background:var(--line)}
   .ebtn.del{color:var(--danger)}
   .ebtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .ebtn[disabled]{opacity:.25}
 
-  /* ---- empty ---- */
-  .empty{
-    margin:48px 12px;padding:28px 22px;border-radius:20px;
-    border:1px dashed var(--line);color:var(--muted);text-align:center;
-  }
+  .empty{margin:40px 12px;padding:26px 22px;border-radius:20px;border:1px dashed var(--line);
+    color:var(--muted);text-align:center}
   .empty h2{margin:0 0 6px;font-size:16px;color:var(--text)}
   .empty p{margin:0;font-size:14px}
 
-  /* ---- bottom bar ---- */
-  .bottom{
-    position:fixed;left:0;right:0;bottom:0;z-index:20;
+  .bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;
     padding:12px 16px calc(14px + env(safe-area-inset-bottom));
-    background:linear-gradient(to top,var(--ink) 60%,rgba(22,19,31,0));
-    display:flex;gap:10px;justify-content:center;
-  }
+    background:linear-gradient(to top,var(--ink) 62%,rgba(22,19,31,0));display:flex;justify-content:center}
   .bottom-inner{width:100%;max-width:560px;display:flex;gap:10px}
-  .btn{
-    flex:1;height:54px;border-radius:16px;
-    display:flex;align-items:center;justify-content:center;gap:8px;
-    background:var(--amber);color:#1b1424;font-weight:700;font-size:16px;
-  }
+  .btn{flex:1;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--amber);color:#1b1424;font-weight:700;font-size:16px}
   .btn:active{filter:brightness(.9)}
   .btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line);font-weight:600}
   .btn.wide{flex:2}
 
-  /* ---- sheet ---- */
-  .scrim{
-    position:fixed;inset:0;z-index:40;background:rgba(10,8,16,.6);
-    backdrop-filter:blur(2px);
-    display:flex;align-items:flex-end;justify-content:center;
-  }
-  .sheet{
-    width:100%;max-width:560px;
-    background:var(--panel);border:1px solid var(--line);border-bottom:0;
-    border-radius:24px 24px 0 0;
-    padding:10px 18px calc(20px + env(safe-area-inset-bottom));
-    max-height:88vh;overflow-y:auto;
-    animation:rise .18s ease-out;
-  }
+  .scrim{position:fixed;left:0;top:0;width:100%;height:100%;z-index:40;background:rgba(10,8,16,.6);
+    display:flex;align-items:flex-end;justify-content:center}
+  .sheet{width:100%;max-width:560px;background:var(--panel);border:1px solid var(--line);border-bottom:0;
+    border-radius:24px 24px 0 0;padding:10px 18px 18px;max-height:100%;overflow-y:auto;
+    display:flex;flex-direction:column;animation:rise .18s ease-out}
+  .sheet.padbottom{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
   @keyframes rise{from{transform:translateY(14px);opacity:.6}to{transform:none;opacity:1}}
-  .handle{width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 14px}
-  .sheet h3{margin:0 0 14px;font-size:17px}
-  .field{
-    width:100%;height:52px;border-radius:14px;
-    background:var(--panel-2);border:1px solid var(--line);color:var(--text);
-    padding:0 16px;font-size:17px;margin-bottom:12px;
-  }
+  .handle{width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px;flex:none}
+  .sheet h3{margin:0 0 12px;font-size:17px;flex:none}
+  .field{width:100%;height:52px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--text);padding:0 16px;font-size:17px;margin-bottom:12px;flex:none}
   .field:focus{outline:none;border-color:var(--amber)}
-  textarea.field{height:150px;padding:12px 14px;font-family:var(--mono);font-size:12px;line-height:1.5;resize:none}
+  textarea.field{height:140px;padding:12px 14px;font-family:var(--mono);font-size:12px;line-height:1.5;resize:none}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-  .chip{
-    padding:9px 14px;border-radius:999px;font-size:14px;
-    background:var(--panel-2);border:1px solid var(--line);color:var(--text);
-    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  }
+  .chip{padding:9px 14px;border-radius:999px;font-size:14px;background:var(--panel-2);
+    border:1px solid var(--line);color:var(--text);max-width:100%;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
   .chip:active{border-color:var(--amber);color:var(--amber)}
   .chip.x{color:var(--muted)}
-  .label{font-size:12px;color:var(--muted);letter-spacing:.06em;margin:2px 0 8px}
-  .sheet .btn{width:100%}
-  .rowbtns{display:flex;gap:10px;margin-top:4px}
-  .menuitem{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
-    width:100%;padding:16px 4px;border-bottom:1px solid var(--line);font-size:16px;text-align:left;
-  }
+  .label{font-size:12px;color:var(--muted);letter-spacing:.06em;margin:2px 0 8px;flex:none}
+  .sheet .btn{width:100%;flex:none}
+  .rowbtns{display:flex;gap:10px;margin-top:4px;flex:none}
+  .menuitem{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+    padding:16px 4px;border-bottom:1px solid var(--line);font-size:16px;text-align:left;flex:none}
   .menuitem:last-of-type{border-bottom:0}
-  .menuitem span.m{color:var(--muted);font-size:13px}
+  .menuitem span.m{color:var(--muted);font-size:13px;font-family:var(--mono)}
   .menuitem.danger{color:var(--danger)}
 
-  /* ---- toast ---- */
-  #toast{
-    position:fixed;left:50%;transform:translateX(-50%);
-    bottom:calc(86px + env(safe-area-inset-bottom));z-index:50;
-    display:flex;align-items:center;gap:14px;
-    background:var(--panel-2);border:1px solid var(--line);
-    border-radius:14px;padding:10px 12px 10px 16px;
-    font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);
-    opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;
-    max-width:92vw;
-  }
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));
+    z-index:50;display:flex;align-items:center;gap:12px;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:14px;padding:10px 12px 10px 16px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);
+    opacity:0;pointer-events:none;transition:opacity .16s;max-width:92vw}
   #toast.show{opacity:1;pointer-events:auto}
-  #toast .undo{color:var(--amber);font-weight:700;padding:6px 8px}
+  #toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #toast .undo{color:var(--amber);font-weight:700;padding:6px 8px;flex:none}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -236,30 +146,44 @@ const KEY = "track-counter-v1";
 const store = {
   async load(){
     if (window.storage && window.storage.get){
-      try{ const r = await window.storage.get(KEY); if(r && r.value) return JSON.parse(r.value); }catch(e){}
+      try{ const r = await window.storage.get(KEY); if (r && r.value) return JSON.parse(r.value); }catch(e){}
     }
-    try{ const v = localStorage.getItem(KEY); if(v) return JSON.parse(v); }catch(e){}
+    try{ const v = localStorage.getItem(KEY); if (v) return JSON.parse(v); }catch(e){}
     return null;
   },
   async save(obj){
     const s = JSON.stringify(obj);
-    if (window.storage && window.storage.set){
-      try{ await window.storage.set(KEY, s); }catch(e){}
-    }
+    if (window.storage && window.storage.set){ try{ await window.storage.set(KEY, s); }catch(e){} }
     try{ localStorage.setItem(KEY, s); }catch(e){}
   }
 };
 
-let data = { works:[], namePresets:[], sets:[] };
-let view = { page:"works", workId:null, edit:false };
+/* data: works[] -> tracks[] -> items[] {name, count} */
+let data = { v:3, works:[], namePresets:[], itemPresets:[], sets:[], itemSets:[] };
+let view = { page:"works", workId:null, trackId:null, edit:false };
 let saveTimer = null;
 function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>store.save(data), 250); }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const work = () => data.works.find(w => w.id === view.workId);
-const total = w => w.tracks.reduce((a,t)=>a+t.count,0);
+const track = () => { const w = work(); return w && w.tracks.find(t => t.id === view.trackId); };
 function buzz(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
+function remember(list, name){ data[list] = [name].concat((data[list]||[]).filter(n => n !== name)).slice(0,40); }
+
+/* totals grouped by item name */
+function sumByName(tracks){
+  const m = [];
+  tracks.forEach(t => t.items.forEach(it => {
+    const hit = m.find(x => x.name === it.name);
+    hit ? (hit.n += it.count) : m.push({ name:it.name, n:it.count });
+  }));
+  return m;
+}
+const fmtItems = list => list.map(x => esc(x.name)+' <em>'+x.n+'</em>').join(" ・ ");
+const trackLine = t => t.items.length
+  ? fmtItems(t.items.map(i => ({ name:i.name, n:i.count })))
+  : "項目なし";
 
 /* ---------------- icons ---------------- */
 const I = {
@@ -280,37 +204,40 @@ const $view = document.getElementById("view");
 const $bottom = document.getElementById("bottom");
 
 function render(){
-  if (view.page === "work" && !work()) view = { page:"works", workId:null, edit:false };
-  view.page === "works" ? renderWorks() : renderWork();
+  if (view.page === "track" && !track()) view.page = work() ? "work" : "works";
+  if (view.page === "work" && !work()) view = { page:"works", workId:null, trackId:null, edit:false };
+  if (view.page === "works") renderWorks();
+  else if (view.page === "work") renderWork();
+  else renderTrack();
 }
 
 function renderWorks(){
-  const grand = data.works.reduce((a,w)=>a+total(w),0);
   $top.innerHTML =
-    '<div class="grow"><div class="eyebrow">TRACK COUNTER</div><div class="title">作品一覧</div></div>' +
-    (data.works.length ? '<button class="iconbtn'+(view.edit?" on":"")+'" data-a="toggle-edit">'+(view.edit?I.check:I.pencil)+'</button>' : '') +
+    '<div class="grow"><div class="eyebrow">TRACK COUNTER</div><div class="title">作品一覧</div></div>'+
+    (data.works.length ? '<button class="iconbtn'+(view.edit?" on":"")+'" data-a="toggle-edit">'+(view.edit?I.check:I.pencil)+'</button>' : '')+
     '<button class="iconbtn" data-a="menu">'+I.dots+'</button>';
 
-  const strip = '<div class="strip"><span>作品 <b>'+data.works.length+'</b></span><span>合計 <b>'+grand+'</b> 回</span></div>';
-
   if (!data.works.length){
-    $view.innerHTML = '<div class="empty"><h2>まだ作品がありません</h2><p>作品を追加して、トラックごとに回数を数えます。</p></div>';
+    $view.innerHTML = '<div class="empty"><h2>まだ作品がありません</h2><p>作品を追加し、トラックごとに項目を作って数えます。</p></div>';
   } else {
-    $view.innerHTML = strip + data.works.map((w,i)=>{
-      if (view.edit){
-        return '<div class="row editing"><div class="editrow">'+
-          '<div class="name">'+esc(w.title)+'</div>'+
-          '<button class="ebtn" data-a="w-up" data-i="'+i+'" '+(i===0?"disabled":"")+'>'+I.up+'</button>'+
-          '<button class="ebtn" data-a="w-down" data-i="'+i+'" '+(i===data.works.length-1?"disabled":"")+'>'+I.down+'</button>'+
-          '<button class="ebtn" data-a="w-rename" data-i="'+i+'">'+I.pencil+'</button>'+
-          '<button class="ebtn del" data-a="w-del" data-i="'+i+'">'+I.trash+'</button>'+
-          '</div></div>';
-      }
-      return '<div class="row"><button class="tap" data-a="open" data-i="'+i+'">'+
-        '<div class="name">'+esc(w.title)+'<div class="sub">'+w.tracks.length+' トラック</div></div>'+
-        '<div class="count'+(total(w)?"":" zero")+'">'+total(w)+'</div>'+
-        '<div class="chev">'+I.chev+'</div></button></div>';
-    }).join("");
+    $view.innerHTML = '<div class="strip"><span>作品 <em>'+data.works.length+'</em></span></div>'+
+      data.works.map((w,i)=>{
+        if (view.edit){
+          return '<div class="row editing"><div class="editrow">'+
+            '<div class="name">'+esc(w.title)+'</div>'+
+            '<button class="ebtn" data-a="w-up" data-i="'+i+'" '+(i===0?"disabled":"")+'>'+I.up+'</button>'+
+            '<button class="ebtn" data-a="w-down" data-i="'+i+'" '+(i===data.works.length-1?"disabled":"")+'>'+I.down+'</button>'+
+            '<button class="ebtn" data-a="w-rename" data-i="'+i+'">'+I.pencil+'</button>'+
+            '<button class="ebtn del" data-a="w-del" data-i="'+i+'">'+I.trash+'</button>'+
+            '</div></div>';
+        }
+        const tot = sumByName(w.tracks);
+        return '<div class="row"><button class="tap" data-a="open-work" data-i="'+i+'">'+
+          '<div class="name">'+esc(w.title)+
+            '<div class="sub">'+(tot.length ? fmtItems(tot) : "記録なし")+'</div>'+
+            '<div class="sub">'+w.tracks.length+' トラック</div>'+
+          '</div><div class="chev">'+I.chev+'</div></button></div>';
+      }).join("");
   }
   $bottom.innerHTML = '<button class="btn" data-a="w-add">＋ 作品を追加</button>';
 }
@@ -323,15 +250,16 @@ function renderWork(){
     (w.tracks.length ? '<button class="iconbtn'+(view.edit?" on":"")+'" data-a="toggle-edit">'+(view.edit?I.check:I.pencil)+'</button>' : '')+
     '<button class="iconbtn" data-a="work-menu">'+I.dots+'</button>';
 
-  const strip = '<div class="strip"><span>合計 <b>'+total(w)+'</b> 回</span></div>';
+  const tot = sumByName(w.tracks);
+  const strip = tot.length ? '<div class="strip"><span>'+fmtItems(tot)+'</span></div>' : "";
 
   if (!w.tracks.length){
-    $view.innerHTML = '<div class="empty"><h2>トラックがありません</h2><p>トラック名を追加すると、ここで数えられます。</p></div>';
+    $view.innerHTML = '<div class="empty"><h2>トラックがありません</h2><p>トラックを追加し、その中に項目を作ります。</p></div>';
   } else {
     $view.innerHTML = strip + w.tracks.map((t,i)=>{
       if (view.edit){
         return '<div class="row editing"><div class="editrow">'+
-          '<div class="name">'+esc(t.name)+'<div class="sub">'+t.count+' 回</div></div>'+
+          '<div class="name">'+esc(t.name)+'<div class="sub">'+trackLine(t)+'</div></div>'+
           '<button class="ebtn" data-a="t-up" data-i="'+i+'" '+(i===0?"disabled":"")+'>'+I.up+'</button>'+
           '<button class="ebtn" data-a="t-down" data-i="'+i+'" '+(i===w.tracks.length-1?"disabled":"")+'>'+I.down+'</button>'+
           '<button class="ebtn" data-a="t-reset" data-i="'+i+'">'+I.reset+'</button>'+
@@ -339,17 +267,49 @@ function renderWork(){
           '<button class="ebtn del" data-a="t-del" data-i="'+i+'">'+I.trash+'</button>'+
           '</div></div>';
       }
-      return '<div class="row">'+
-        '<button class="minus" data-a="dec" data-i="'+i+'" aria-label="1減らす"><div class="glyph"></div></button>'+
-        '<button class="tap" data-a="inc" data-i="'+i+'">'+
-          '<div class="name">'+esc(t.name)+'</div>'+
-          '<div class="count'+(t.count?"":" zero")+'" id="c'+t.id+'">'+t.count+'</div>'+
-        '</button></div>';
+      return '<div class="row"><button class="tap" data-a="open-track" data-i="'+i+'">'+
+        '<div class="name">'+esc(t.name)+'<div class="sub">'+trackLine(t)+'</div></div>'+
+        '<div class="chev">'+I.chev+'</div></button></div>';
     }).join("");
   }
   $bottom.innerHTML =
     '<button class="btn wide" data-a="t-add">＋ トラックを追加</button>'+
-    '<button class="btn ghost" data-a="t-add-set">セット</button>';
+    '<button class="btn ghost" data-a="t-sets">構成</button>';
+}
+
+function renderTrack(){
+  const w = work(), t = track();
+  $top.innerHTML =
+    '<button class="iconbtn" data-a="back-work">'+I.back+'</button>'+
+    '<div class="grow"><div class="eyebrow">'+esc(w.title)+'</div><div class="title">'+esc(t.name)+'</div></div>'+
+    (t.items.length ? '<button class="iconbtn'+(view.edit?" on":"")+'" data-a="toggle-edit">'+(view.edit?I.check:I.pencil)+'</button>' : '')+
+    '<button class="iconbtn" data-a="track-menu">'+I.dots+'</button>';
+
+  if (!t.items.length){
+    $view.innerHTML = '<div class="empty"><h2>項目がありません</h2><p>「耳かき」など、数えたい内容を項目として追加します。</p></div>';
+  } else {
+    $view.innerHTML = t.items.map((it,i)=>{
+      if (view.edit){
+        return '<div class="row editing"><div class="editrow">'+
+          '<div class="name">'+esc(it.name)+'<div class="sub"><em>'+it.count+'</em> 回</div></div>'+
+          '<button class="ebtn" data-a="i-up" data-i="'+i+'" '+(i===0?"disabled":"")+'>'+I.up+'</button>'+
+          '<button class="ebtn" data-a="i-down" data-i="'+i+'" '+(i===t.items.length-1?"disabled":"")+'>'+I.down+'</button>'+
+          '<button class="ebtn" data-a="i-reset" data-i="'+i+'">'+I.reset+'</button>'+
+          '<button class="ebtn" data-a="i-rename" data-i="'+i+'">'+I.pencil+'</button>'+
+          '<button class="ebtn del" data-a="i-del" data-i="'+i+'">'+I.trash+'</button>'+
+          '</div></div>';
+      }
+      return '<div class="row">'+
+        '<button class="minus" data-a="dec" data-i="'+i+'" aria-label="1減らす"><div class="glyph"></div></button>'+
+        '<button class="tap" data-a="inc" data-i="'+i+'">'+
+          '<div class="name">'+esc(it.name)+'</div>'+
+          '<div class="count'+(it.count?"":" zero")+'" id="c'+it.id+'">'+it.count+'</div>'+
+        '</button></div>';
+    }).join("");
+  }
+  $bottom.innerHTML =
+    '<button class="btn wide" data-a="i-add">＋ 項目を追加</button>'+
+    '<button class="btn ghost" data-a="i-sets">セット</button>';
 }
 
 /* ---------------- counting ---------------- */
@@ -357,176 +317,178 @@ let undoRef = null, toastTimer = null;
 const $toast = document.getElementById("toast");
 
 function bump(i, delta){
-  const w = work(), t = w.tracks[i];
-  if (!t) return;
-  if (t.count + delta < 0) return;
-  t.count += delta;
-  save();
-  const el = document.getElementById("c"+t.id);
+  const t = track(), it = t && t.items[i];
+  if (!it || it.count + delta < 0) return;
+  it.count += delta; save();
+  const el = document.getElementById("c"+it.id);
   if (el){
-    el.textContent = t.count;
-    el.classList.toggle("zero", t.count === 0);
+    el.textContent = it.count;
+    el.classList.toggle("zero", it.count === 0);
     el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
   }
   buzz(delta > 0 ? 12 : 24);
-  undoRef = { workId:w.id, trackId:t.id, delta };
-  showToast((delta>0?"＋1 ":"−1 ")+t.name);
+  undoRef = { workId:view.workId, trackId:t.id, itemId:it.id, delta };
+  showToast((delta>0?"＋1 ":"−1 ")+it.name);
 }
-
-function showToast(msg){
-  $toast.innerHTML = '<span>'+esc(msg)+'</span><button class="undo" data-a="undo">取り消す</button>';
+function showToast(msg, undoable){
+  $toast.innerHTML = '<span>'+esc(msg)+'</span>'+(undoable===false?"":'<button class="undo" data-a="undo">取り消す</button>');
   $toast.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(()=>$toast.classList.remove("show"), 3500);
 }
 function undo(){
-  if (!undoRef) return;
-  const w = data.works.find(x=>x.id===undoRef.workId);
-  const t = w && w.tracks.find(x=>x.id===undoRef.trackId);
-  if (t){ t.count = Math.max(0, t.count - undoRef.delta); save(); }
-  undoRef = null;
-  $toast.classList.remove("show");
-  render();
+  if (undoRef){
+    const w = data.works.find(x=>x.id===undoRef.workId);
+    const t = w && w.tracks.find(x=>x.id===undoRef.trackId);
+    const it = t && t.items.find(x=>x.id===undoRef.itemId);
+    if (it) it.count = Math.max(0, it.count - undoRef.delta);
+    save();
+  }
+  undoRef = null; $toast.classList.remove("show"); render();
 }
 
-/* ---------------- sheet ---------------- */
+/* ---------------- sheet (keyboard aware) ---------------- */
 const $scrim = document.getElementById("scrim");
-function closeSheet(){ $scrim.innerHTML = ""; $scrim.className = ""; }
+const vv = window.visualViewport;
+function syncSheet(){
+  if (!$scrim.className) return;
+  if (vv){ $scrim.style.height = vv.height + "px"; $scrim.style.top = vv.offsetTop + "px"; }
+  const sheet = $scrim.querySelector(".sheet");
+  if (sheet) sheet.classList.toggle("padbottom", !vv || vv.height >= window.innerHeight - 40);
+}
+if (vv){ vv.addEventListener("resize", syncSheet); vv.addEventListener("scroll", syncSheet); }
+function closeSheet(){ $scrim.innerHTML=""; $scrim.className=""; $scrim.style.height=""; $scrim.style.top=""; }
 function openSheet(html, onMount){
   $scrim.className = "scrim";
   $scrim.innerHTML = '<div class="sheet"><div class="handle"></div>'+html+'</div>';
   $scrim.onclick = e => { if (e.target === $scrim) closeSheet(); };
+  syncSheet();
   if (onMount) onMount($scrim.querySelector(".sheet"));
 }
-
-// text input sheet
-function askText(opts){
-  const chips = (opts.chips && opts.chips.length)
-    ? '<div class="label">'+esc(opts.chipLabel || "よく使う名前")+'</div><div class="chips">'+
-      opts.chips.map((c,i)=>'<button class="chip" data-chip="'+i+'">'+esc(c)+'</button>').join("")+'</div>'
-    : "";
+function askText(o){
+  const chips = (o.chips && o.chips.length)
+    ? '<div class="label">'+esc(o.chipLabel || "よく使う名前")+'</div><div class="chips">'+
+      o.chips.map((c,i)=>'<button class="chip" data-chip="'+i+'">'+esc(c)+'</button>').join("")+'</div>' : "";
   openSheet(
-    '<h3>'+esc(opts.title)+'</h3>'+
-    '<input class="field" id="tf" placeholder="'+esc(opts.placeholder||"")+'" value="'+esc(opts.value||"")+'">'+
-    chips+
-    '<button class="btn" id="ok">'+esc(opts.ok||"保存")+'</button>',
+    '<h3>'+esc(o.title)+'</h3>'+
+    '<input class="field" id="tf" placeholder="'+esc(o.placeholder||"")+'" value="'+esc(o.value||"")+'">'+
+    '<button class="btn" id="ok">'+esc(o.ok||"保存")+'</button>'+chips,
     el => {
       const f = el.querySelector("#tf");
-      const done = () => { const v = f.value.trim(); if(!v) return; closeSheet(); opts.onSubmit(v); };
+      const done = () => { const v = f.value.trim(); if(!v) return; closeSheet(); o.onSubmit(v); };
       el.querySelector("#ok").onclick = done;
       f.addEventListener("keydown", e => { if (e.key === "Enter") done(); });
-      el.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => {
-        closeSheet(); opts.onSubmit(opts.chips[+b.dataset.chip]);
-      });
-      if (!opts.chips || !opts.chips.length) setTimeout(()=>f.focus(), 60);
+      f.addEventListener("focus", () => setTimeout(syncSheet, 250));
+      el.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => { closeSheet(); o.onSubmit(o.chips[+b.dataset.chip]); });
+      setTimeout(()=>{ f.focus(); syncSheet(); }, 80);
     }
   );
 }
-
 function confirmSheet(title, note, okLabel, onOk){
-  openSheet(
-    '<h3>'+esc(title)+'</h3>'+(note?'<div class="label">'+esc(note)+'</div>':"")+
+  openSheet('<h3>'+esc(title)+'</h3>'+(note?'<div class="label">'+esc(note)+'</div>':"")+
     '<div class="rowbtns"><button class="btn ghost" id="no">やめる</button><button class="btn" id="yes">'+esc(okLabel)+'</button></div>',
     el => { el.querySelector("#no").onclick = closeSheet;
-            el.querySelector("#yes").onclick = () => { closeSheet(); onOk(); }; }
-  );
+            el.querySelector("#yes").onclick = () => { closeSheet(); onOk(); }; });
 }
 
-/* ---------------- presets ---------------- */
-function rememberName(name){
-  data.namePresets = [name].concat(data.namePresets.filter(n => n !== name)).slice(0,30);
-}
+/* ---------------- add helpers ---------------- */
 function addTrack(name){
   const w = work();
-  w.tracks.push({ id:uid(), name, count:0 });
-  rememberName(name);
-  save(); render();
+  const t = { id:uid(), name, items:[] };
+  w.tracks.push(t); remember("namePresets", name); save();
+  view = { page:"track", workId:w.id, trackId:t.id, edit:false };
+  render(); window.scrollTo(0,0);
+}
+function addItem(name){
+  const t = track();
+  t.items.push({ id:uid(), name, count:0 });
+  remember("itemPresets", name); save(); render();
 }
 
-function setsSheet(){
+/* ---------------- sets ---------------- */
+function itemSetsSheet(){
+  const t = track();
+  const list = data.itemSets.length
+    ? data.itemSets.map((s,i)=>'<button class="menuitem" data-a="iset-apply" data-i="'+i+'">'+esc(s.name)+
+        '<span class="m">'+s.items.length+' 項目</span></button>').join("")
+    : '<div class="label">保存された項目セットはまだありません。</div>';
+  openSheet('<h3>項目のセット</h3>'+
+    '<div class="label">よく使う項目の組み合わせを、このトラックにまとめて追加します。</div>'+list+
+    '<div class="rowbtns" style="margin-top:16px">'+
+    '<button class="btn ghost" data-a="iset-manage">セットを削除</button>'+
+    '<button class="btn" data-a="iset-save"'+(t.items.length?"":' disabled style="opacity:.4"')+'>今の項目を保存</button></div>');
+}
+function trackSetsSheet(){
   const w = work();
   const list = data.sets.length
     ? data.sets.map((s,i)=>'<button class="menuitem" data-a="set-apply" data-i="'+i+'">'+esc(s.name)+
         '<span class="m">'+s.tracks.length+' トラック</span></button>').join("")
-    : '<div class="label">保存されたセットはまだありません。</div>';
-  openSheet(
-    '<h3>トラックのセット</h3>'+
-    '<div class="label">まとめて呼び出せる、決まったトラック名の並びです。</div>'+
-    list+
+    : '<div class="label">保存された構成はまだありません。</div>';
+  openSheet('<h3>トラック構成</h3>'+
+    '<div class="label">トラック名と、その中の項目名をまとめて呼び出します。回数は0から始まります。</div>'+list+
     '<div class="rowbtns" style="margin-top:16px">'+
-      '<button class="btn ghost" data-a="set-manage">セットを削除</button>'+
-      '<button class="btn" data-a="set-save"'+(w.tracks.length?"":" disabled style=\"opacity:.4\"")+'>今の並びを保存</button>'+
-    '</div>'
-  );
+    '<button class="btn ghost" data-a="set-manage">構成を削除</button>'+
+    '<button class="btn" data-a="set-save"'+(w.tracks.length?"":' disabled style="opacity:.4"')+'>今の構成を保存</button></div>');
 }
 
 /* ---------------- menus ---------------- */
 function mainMenu(){
-  openSheet(
-    '<h3>設定</h3>'+
-    '<button class="menuitem" data-a="names-manage">よく使うトラック名<span class="m">'+data.namePresets.length+' 件</span></button>'+
+  openSheet('<h3>設定</h3>'+
+    '<button class="menuitem" data-a="p-manage" data-l="namePresets">よく使うトラック名<span class="m">'+data.namePresets.length+'</span></button>'+
+    '<button class="menuitem" data-a="p-manage" data-l="itemPresets">よく使う項目名<span class="m">'+data.itemPresets.length+'</span></button>'+
     '<button class="menuitem" data-a="export">データを書き出す<span class="m">バックアップ</span></button>'+
-    '<button class="menuitem" data-a="import">データを読み込む<span class="m">復元</span></button>'
-  );
+    '<button class="menuitem" data-a="import">データを読み込む<span class="m">復元</span></button>');
 }
 function workMenu(){
-  openSheet(
-    '<h3>この作品</h3>'+
+  openSheet('<h3>この作品</h3>'+
     '<button class="menuitem" data-a="w-rename-cur">タイトルを変更</button>'+
     '<button class="menuitem" data-a="w-reset-cur">すべてのカウントを0に戻す</button>'+
-    '<button class="menuitem danger" data-a="w-del-cur">この作品を削除</button>'
-  );
+    '<button class="menuitem danger" data-a="w-del-cur">この作品を削除</button>');
 }
-function namesManage(){
-  openSheet(
-    '<h3>よく使うトラック名</h3>'+
-    '<div class="label">追加したトラック名は自動で残ります。タップで削除します。</div>'+
-    (data.namePresets.length
-      ? '<div class="chips">'+data.namePresets.map((n,i)=>'<button class="chip x" data-a="name-del" data-i="'+i+'">'+esc(n)+' ✕</button>').join("")+'</div>'
+function trackMenu(){
+  openSheet('<h3>このトラック</h3>'+
+    '<button class="menuitem" data-a="t-rename-cur">トラック名を変更</button>'+
+    '<button class="menuitem" data-a="t-reset-cur">このトラックを0に戻す</button>'+
+    '<button class="menuitem danger" data-a="t-del-cur">このトラックを削除</button>');
+}
+const P_TITLE = l => l === "namePresets" ? "よく使うトラック名" : "よく使う項目名";
+function presetManage(l){
+  openSheet('<h3>'+P_TITLE(l)+'</h3>'+
+    '<div class="label">追加した名前は自動で残ります。タップで削除します。</div>'+
+    ((data[l]||[]).length
+      ? '<div class="chips">'+data[l].map((n,i)=>'<button class="chip x" data-a="p-del" data-l="'+l+'" data-i="'+i+'">'+esc(n)+' ✕</button>').join("")+'</div>'
       : '<div class="label">まだありません。</div>')+
-    '<button class="btn ghost" data-a="name-add">名前を登録する</button>'
-  );
+    '<button class="btn ghost" data-a="p-add" data-l="'+l+'">名前を登録する</button>');
 }
-
 function exportSheet(){
-  openSheet(
-    '<h3>データを書き出す</h3>'+
+  openSheet('<h3>データを書き出す</h3>'+
     '<div class="label">全文をコピーして、メモなどに保存してください。</div>'+
     '<textarea class="field" id="ta" readonly>'+esc(JSON.stringify(data))+'</textarea>'+
     '<button class="btn" id="cp">コピーする</button>',
-    el => {
-      el.querySelector("#cp").onclick = () => {
-        const ta = el.querySelector("#ta");
-        ta.select(); ta.setSelectionRange(0, 999999);
-        let ok = false;
-        try{ ok = document.execCommand("copy"); }catch(e){}
-        if (!ok && navigator.clipboard) navigator.clipboard.writeText(ta.value).catch(()=>{});
-        el.querySelector("#cp").textContent = "コピーしました";
-      };
-    }
-  );
+    el => { el.querySelector("#cp").onclick = () => {
+      const ta = el.querySelector("#ta"); ta.select(); ta.setSelectionRange(0,999999);
+      let ok=false; try{ ok = document.execCommand("copy"); }catch(e){}
+      if (!ok && navigator.clipboard) navigator.clipboard.writeText(ta.value).catch(()=>{});
+      el.querySelector("#cp").textContent = "コピーしました";
+    };});
 }
 function importSheet(){
-  openSheet(
-    '<h3>データを読み込む</h3>'+
+  openSheet('<h3>データを読み込む</h3>'+
     '<div class="label">書き出したデータを貼り付けます。今のデータは置き換わります。</div>'+
     '<textarea class="field" id="ta" placeholder="ここに貼り付け"></textarea>'+
     '<button class="btn" id="go">読み込む</button>',
     el => {
+      el.querySelector("#ta").addEventListener("focus", ()=>setTimeout(syncSheet,250));
       el.querySelector("#go").onclick = () => {
-        const v = el.querySelector("#ta").value.trim();
         try{
-          const o = JSON.parse(v);
+          const o = JSON.parse(el.querySelector("#ta").value.trim());
           if (!o || !Array.isArray(o.works)) throw 0;
-          data = { works:o.works, namePresets:o.namePresets||[], sets:o.sets||[] };
-          closeSheet(); view = { page:"works", workId:null, edit:false };
-          save(); render(); showToast("読み込みました");
-        }catch(e){
-          el.querySelector("#go").textContent = "形式が違います。もう一度確認してください";
-        }
+          data = migrate(o); closeSheet();
+          view = { page:"works", workId:null, trackId:null, edit:false };
+          save(); render(); showToast("読み込みました", false);
+        }catch(e){ el.querySelector("#go").textContent = "形式が違います。確認してください"; }
       };
-    }
-  );
+    });
 }
 
 /* ---------------- actions ---------------- */
@@ -535,120 +497,139 @@ document.addEventListener("click", e => {
   if (!btn) return;
   const a = btn.dataset.a;
   const i = btn.dataset.i !== undefined ? +btn.dataset.i : null;
-  const w = work();
+  const w = work(), t = track();
 
   switch(a){
     case "undo": undo(); break;
-    case "home": view = { page:"works", workId:null, edit:false }; closeSheet(); render(); break;
+    case "home": view = { page:"works", workId:null, trackId:null, edit:false }; closeSheet(); render(); break;
+    case "back-work": view = { page:"work", workId:view.workId, trackId:null, edit:false }; closeSheet(); render(); break;
     case "toggle-edit": view.edit = !view.edit; render(); break;
-    case "open": view = { page:"work", workId:data.works[i].id, edit:false }; render(); window.scrollTo(0,0); break;
     case "menu": mainMenu(); break;
     case "work-menu": workMenu(); break;
+    case "track-menu": trackMenu(); break;
+    case "open-work": view = { page:"work", workId:data.works[i].id, trackId:null, edit:false }; render(); window.scrollTo(0,0); break;
+    case "open-track": view = { page:"track", workId:w.id, trackId:w.tracks[i].id, edit:false }; render(); window.scrollTo(0,0); break;
 
     case "inc": bump(i, 1); break;
     case "dec": bump(i, -1); break;
 
-    case "w-add":
-      askText({ title:"作品を追加", placeholder:"作品タイトル", ok:"追加する", onSubmit:v => {
-        const nw = { id:uid(), title:v, tracks:[] };
-        data.works.push(nw); save();
-        view = { page:"work", workId:nw.id, edit:false }; render();
-      }});
-      break;
-    case "w-rename":
-      askText({ title:"タイトルを変更", value:data.works[i].title, onSubmit:v => { data.works[i].title = v; save(); render(); }});
-      break;
-    case "w-rename-cur":
-      closeSheet();
-      askText({ title:"タイトルを変更", value:w.title, onSubmit:v => { w.title = v; save(); render(); }});
-      break;
-    case "w-del":
-      confirmSheet("「"+data.works[i].title+"」を削除", "カウントも一緒に消えます。", "削除する", () => {
-        data.works.splice(i,1); save(); render();
-      });
-      break;
-    case "w-del-cur":
-      closeSheet();
-      confirmSheet("「"+w.title+"」を削除", "カウントも一緒に消えます。", "削除する", () => {
-        data.works = data.works.filter(x => x.id !== w.id);
-        view = { page:"works", workId:null, edit:false }; save(); render();
-      });
-      break;
-    case "w-reset-cur":
-      closeSheet();
-      confirmSheet("カウントを0に戻す", "「"+w.title+"」のトラックすべてが0になります。", "0に戻す", () => {
-        w.tracks.forEach(t => t.count = 0); save(); render();
-      });
-      break;
-    case "w-up": [data.works[i-1], data.works[i]] = [data.works[i], data.works[i-1]]; save(); render(); break;
-    case "w-down": [data.works[i+1], data.works[i]] = [data.works[i], data.works[i+1]]; save(); render(); break;
+    /* works */
+    case "w-add": askText({ title:"作品を追加", placeholder:"作品タイトル", ok:"追加する", onSubmit:v => {
+        const nw = { id:uid(), title:v, tracks:[] }; data.works.push(nw); save();
+        view = { page:"work", workId:nw.id, trackId:null, edit:false }; render(); }}); break;
+    case "w-rename": askText({ title:"タイトルを変更", value:data.works[i].title,
+        onSubmit:v => { data.works[i].title = v; save(); render(); }}); break;
+    case "w-rename-cur": closeSheet(); askText({ title:"タイトルを変更", value:w.title,
+        onSubmit:v => { w.title = v; save(); render(); }}); break;
+    case "w-del": confirmSheet("「"+data.works[i].title+"」を削除", "トラックと記録も消えます。", "削除する",
+        () => { data.works.splice(i,1); save(); render(); }); break;
+    case "w-del-cur": closeSheet(); confirmSheet("「"+w.title+"」を削除", "トラックと記録も消えます。", "削除する",
+        () => { data.works = data.works.filter(x=>x.id!==w.id); view={page:"works",workId:null,trackId:null,edit:false}; save(); render(); }); break;
+    case "w-reset-cur": closeSheet(); confirmSheet("カウントを0に戻す", "「"+w.title+"」のすべての項目が0になります。", "0に戻す",
+        () => { w.tracks.forEach(x => x.items.forEach(it => it.count = 0)); save(); render(); }); break;
+    case "w-up": [data.works[i-1],data.works[i]]=[data.works[i],data.works[i-1]]; save(); render(); break;
+    case "w-down": [data.works[i+1],data.works[i]]=[data.works[i],data.works[i+1]]; save(); render(); break;
 
-    case "t-add":
-      askText({ title:"トラックを追加", placeholder:"トラック名", ok:"追加する",
-        chips:data.namePresets, chipLabel:"よく使う名前", onSubmit:addTrack });
-      break;
-    case "t-add-set": setsSheet(); break;
-    case "t-rename":
-      askText({ title:"トラック名を変更", value:w.tracks[i].name, chips:data.namePresets,
-        onSubmit:v => { w.tracks[i].name = v; rememberName(v); save(); render(); }});
-      break;
-    case "t-reset": w.tracks[i].count = 0; save(); render(); break;
-    case "t-del":
-      confirmSheet("「"+w.tracks[i].name+"」を削除", w.tracks[i].count+" 回の記録も消えます。", "削除する", () => {
-        w.tracks.splice(i,1); save(); render();
-      });
-      break;
-    case "t-up": [w.tracks[i-1], w.tracks[i]] = [w.tracks[i], w.tracks[i-1]]; save(); render(); break;
-    case "t-down": [w.tracks[i+1], w.tracks[i]] = [w.tracks[i], w.tracks[i+1]]; save(); render(); break;
+    /* tracks */
+    case "t-add": askText({ title:"トラックを追加", placeholder:"トラック名", ok:"追加する",
+        chips:data.namePresets, chipLabel:"よく使うトラック名", onSubmit:addTrack }); break;
+    case "t-rename": askText({ title:"トラック名を変更", value:w.tracks[i].name, chips:data.namePresets,
+        onSubmit:v => { w.tracks[i].name = v; remember("namePresets", v); save(); render(); }}); break;
+    case "t-rename-cur": closeSheet(); askText({ title:"トラック名を変更", value:t.name, chips:data.namePresets,
+        onSubmit:v => { t.name = v; remember("namePresets", v); save(); render(); }}); break;
+    case "t-reset": w.tracks[i].items.forEach(it => it.count = 0); save(); render(); break;
+    case "t-reset-cur": closeSheet(); confirmSheet("「"+t.name+"」を0に戻す", "このトラックの項目がすべて0になります。", "0に戻す",
+        () => { t.items.forEach(it => it.count = 0); save(); render(); }); break;
+    case "t-del": confirmSheet("「"+w.tracks[i].name+"」を削除", "項目と記録も消えます。", "削除する",
+        () => { w.tracks.splice(i,1); save(); render(); }); break;
+    case "t-del-cur": closeSheet(); confirmSheet("「"+t.name+"」を削除", "項目と記録も消えます。", "削除する",
+        () => { w.tracks = w.tracks.filter(x=>x.id!==t.id); view={page:"work",workId:w.id,trackId:null,edit:false}; save(); render(); }); break;
+    case "t-up": [w.tracks[i-1],w.tracks[i]]=[w.tracks[i],w.tracks[i-1]]; save(); render(); break;
+    case "t-down": [w.tracks[i+1],w.tracks[i]]=[w.tracks[i],w.tracks[i+1]]; save(); render(); break;
 
-    case "set-apply":
-      { const s = data.sets[i]; closeSheet();
-        s.tracks.forEach(n => { w.tracks.push({ id:uid(), name:n, count:0 }); rememberName(n); });
-        save(); render(); showToast(s.tracks.length+" トラックを追加しました"); }
-      break;
-    case "set-save":
-      closeSheet();
-      askText({ title:"セットを保存", value:w.title, placeholder:"セット名", onSubmit:v => {
-        data.sets.push({ id:uid(), name:v, tracks:w.tracks.map(t=>t.name) });
-        save(); showToast("セットを保存しました");
-      }});
-      break;
-    case "set-manage":
-      openSheet('<h3>セットを削除</h3>'+
-        (data.sets.length
-          ? '<div class="chips">'+data.sets.map((s,k)=>'<button class="chip x" data-a="set-del" data-i="'+k+'">'+esc(s.name)+' ✕</button>').join("")+'</div>'
-          : '<div class="label">まだありません。</div>'));
-      break;
-    case "set-del": data.sets.splice(i,1); save(); closeSheet(); setsSheet(); break;
+    /* items */
+    case "i-add": askText({ title:"項目を追加", placeholder:"例: 耳かき", ok:"追加する",
+        chips:data.itemPresets.filter(n => !t.items.some(x=>x.name===n)), chipLabel:"よく使う項目名", onSubmit:addItem }); break;
+    case "i-rename": askText({ title:"項目名を変更", value:t.items[i].name, chips:data.itemPresets,
+        onSubmit:v => { t.items[i].name = v; remember("itemPresets", v); save(); render(); }}); break;
+    case "i-reset": t.items[i].count = 0; save(); render(); break;
+    case "i-del": confirmSheet("項目「"+t.items[i].name+"」を削除", t.items[i].count+" 回の記録も消えます。", "削除する",
+        () => { t.items.splice(i,1); save(); render(); }); break;
+    case "i-up": [t.items[i-1],t.items[i]]=[t.items[i],t.items[i-1]]; save(); render(); break;
+    case "i-down": [t.items[i+1],t.items[i]]=[t.items[i],t.items[i+1]]; save(); render(); break;
 
-    case "names-manage": namesManage(); break;
-    case "name-del": data.namePresets.splice(i,1); save(); namesManage(); break;
-    case "name-add":
-      askText({ title:"名前を登録", placeholder:"トラック名", ok:"登録する", onSubmit:v => {
-        rememberName(v); save(); namesManage();
-      }});
-      break;
+    /* item sets */
+    case "i-sets": itemSetsSheet(); break;
+    case "iset-apply": { const s = data.itemSets[i]; closeSheet();
+        s.items.forEach(n => { if (!t.items.some(x=>x.name===n)){ t.items.push({id:uid(),name:n,count:0}); remember("itemPresets", n); } });
+        save(); render(); showToast("項目を追加しました", false); } break;
+    case "iset-save": closeSheet(); askText({ title:"項目セットを保存", placeholder:"セット名", value:t.name,
+        onSubmit:v => { data.itemSets.push({ id:uid(), name:v, items:t.items.map(x=>x.name) }); save(); showToast("項目セットを保存しました", false); }}); break;
+    case "iset-manage": openSheet('<h3>項目セットを削除</h3>'+
+        (data.itemSets.length ? '<div class="chips">'+data.itemSets.map((s,k)=>'<button class="chip x" data-a="iset-del" data-i="'+k+'">'+esc(s.name)+' ✕</button>').join("")+'</div>'
+        : '<div class="label">まだありません。</div>')); break;
+    case "iset-del": data.itemSets.splice(i,1); save(); closeSheet(); itemSetsSheet(); break;
 
+    /* track structure sets */
+    case "t-sets": trackSetsSheet(); break;
+    case "set-apply": { const s = data.sets[i]; closeSheet();
+        s.tracks.forEach(st => {
+          w.tracks.push({ id:uid(), name:st.name, items:(st.items||[]).map(n => ({id:uid(),name:n,count:0})) });
+          remember("namePresets", st.name); (st.items||[]).forEach(n => remember("itemPresets", n));
+        });
+        save(); render(); showToast(s.tracks.length+" トラックを追加しました", false); } break;
+    case "set-save": closeSheet(); askText({ title:"構成を保存", placeholder:"構成名", value:w.title,
+        onSubmit:v => { data.sets.push({ id:uid(), name:v, tracks:w.tracks.map(x => ({ name:x.name, items:x.items.map(y=>y.name) })) });
+          save(); showToast("構成を保存しました", false); }}); break;
+    case "set-manage": openSheet('<h3>構成を削除</h3>'+
+        (data.sets.length ? '<div class="chips">'+data.sets.map((s,k)=>'<button class="chip x" data-a="set-del" data-i="'+k+'">'+esc(s.name)+' ✕</button>').join("")+'</div>'
+        : '<div class="label">まだありません。</div>')); break;
+    case "set-del": data.sets.splice(i,1); save(); closeSheet(); trackSetsSheet(); break;
+
+    /* presets & data */
+    case "p-manage": presetManage(btn.dataset.l); break;
+    case "p-del": data[btn.dataset.l].splice(i,1); save(); presetManage(btn.dataset.l); break;
+    case "p-add": { const l = btn.dataset.l; askText({ title:"名前を登録", ok:"登録する",
+        placeholder:l==="namePresets"?"トラック名":"項目名",
+        onSubmit:v => { remember(l, v); save(); presetManage(l); }}); } break;
     case "export": exportSheet(); break;
     case "import": importSheet(); break;
   }
 });
 
-/* ---------------- boot ---------------- */
+/* ---------------- migration & boot ---------------- */
+function migrate(o){
+  const d = { v:3, works:o.works||[], namePresets:o.namePresets||[], itemPresets:o.itemPresets||[],
+              sets:o.sets||[], itemSets:o.itemSets||[] };
+  d.works.forEach(w => {
+    const workItems = Array.isArray(w.items) ? w.items : null;   // v2 layout
+    (w.tracks||[]).forEach(t => {
+      if (Array.isArray(t.items)) { t.items.forEach(x => { if(!x.id) x.id = uid(); if(typeof x.count!=="number") x.count = 0; }); return; }
+      if (workItems && t.counts){                                 // v2 -> v3
+        t.items = workItems.map(x => ({ id:uid(), name:x.name, count:(t.counts||{})[x.id] || 0 }));
+      } else if (typeof t.count === "number"){                    // v1 -> v3
+        t.items = [{ id:uid(), name:"回数", count:t.count }];
+      } else {
+        t.items = [];
+      }
+      delete t.counts; delete t.count;
+    });
+    delete w.items;
+  });
+  d.sets = d.sets.map(s => ({ id:s.id||uid(), name:s.name,
+    tracks:(s.tracks||[]).map(x => typeof x === "string" ? { name:x, items:[] } : { name:x.name, items:x.items||[] }) }));
+  return d;
+}
 (async function(){
   const saved = await store.load();
-  if (saved && Array.isArray(saved.works)){
-    data = { works:saved.works, namePresets:saved.namePresets||[], sets:saved.sets||[] };
-  }
+  if (saved && Array.isArray(saved.works)) data = migrate(saved);
   render();
 })();
 })();
 </script>
 <script>
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", function(){
-    navigator.serviceWorker.register("sw.js").catch(function(){});
-  });
+  window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
 }
 </script>
 </body>
