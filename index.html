@@ -109,6 +109,9 @@
     text-overflow:ellipsis;white-space:nowrap}
   .chip:active{border-color:var(--amber);color:var(--amber)}
   .chip.x{color:var(--muted)}
+  .searchfield{width:100%;height:44px;border-radius:14px;background:var(--panel);border:1px solid var(--line);
+    color:var(--text);padding:0 14px;font-size:16px}
+  .searchfield:focus{outline:none;border-color:var(--amber)}
   .label{font-size:12px;color:var(--muted);letter-spacing:.06em;margin:2px 0 8px;flex:none}
   .sheet .btn{width:100%;flex:none}
   .rowbtns{display:flex;gap:10px;margin-top:4px;flex:none}
@@ -140,7 +143,7 @@
 <script>
 (function(){
 "use strict";
-const VERSION = 7;
+const VERSION = 8;
 
 /* ---------------- storage ---------------- */
 const KEY = "track-counter-v1";
@@ -160,8 +163,8 @@ const store = {
 };
 
 /* works[] -> tracks[] -> items[] {name, count} */
-let data = { v:3, works:[], namePresets:[], itemPresets:[], sets:[], itemSets:[] };
-let view = { page:"works", workId:null, trackId:null, edit:false };
+let data = { v:3, newTop:true, works:[], namePresets:[], itemPresets:[], sets:[], itemSets:[] };
+let view = { page:"works", workId:null, trackId:null, q:"", edit:false };
 let saveTimer = null;
 function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>store.save(data), 250); }
 
@@ -170,6 +173,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const work = () => data.works.find(w => w.id === view.workId);
 const track = () => { const w = work(); return w && w.tracks.find(t => t.id === view.trackId); };
 function buzz(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
+/* newest first unless the person switched it off */
+function insert(arr, obj){ data.newTop === false ? arr.push(obj) : arr.unshift(obj); }
+function insertMany(arr, list){ data.newTop === false ? arr.push.apply(arr, list) : arr.unshift.apply(arr, list); }
 function remember(list, name){ data[list] = [name].concat((data[list]||[]).filter(n => n !== name)).slice(0,40); }
 
 function sumByName(tracks){
@@ -193,7 +199,8 @@ const I = {
   trash:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>',
   reset:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>',
   dots:'<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg>',
-  check:'<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>'
+  check:'<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>',
+  search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>'
 };
 
 /* ---------------- render ---------------- */
@@ -202,6 +209,7 @@ const $view = document.getElementById("view");
 const $bottom = document.getElementById("bottom");
 
 function render(){
+  if (view.page === "search"){ if (view.workId && !work()) view.workId = null; renderSearch(); return; }
   if (view.page === "track" && !track()) view = { page:(work() ? "work" : "works"), workId:work()?view.workId:null, trackId:null, edit:false };
   if (view.page === "work" && !work()) view = { page:"works", workId:null, trackId:null, edit:false };
   if (view.page === "works") renderWorks();
@@ -212,6 +220,7 @@ function render(){
 function renderWorks(){
   $top.innerHTML =
     '<div class="grow"><div class="eyebrow">TRACK COUNTER</div><div class="title">作品一覧</div></div>'+
+    (data.works.length ? '<button class="iconbtn" data-a="search">'+I.search+'</button>' : '')+
     (data.works.length ? '<button class="iconbtn'+(view.edit?" on":"")+'" data-a="toggle-edit">'+(view.edit?I.check:I.pencil)+'</button>' : '')+
     '<button class="iconbtn" data-a="menu">'+I.dots+'</button>';
 
@@ -245,6 +254,7 @@ function renderWork(){
   $top.innerHTML =
     '<button class="iconbtn" data-a="go-back">'+I.back+'</button>'+
     '<div class="grow"><div class="eyebrow">'+w.tracks.length+' TRACKS</div><div class="title">'+esc(w.title)+'</div></div>'+
+    (w.tracks.length ? '<button class="iconbtn" data-a="search-work">'+I.search+'</button>' : '')+
     (w.tracks.length ? '<button class="iconbtn'+(view.edit?" on":"")+'" data-a="toggle-edit">'+(view.edit?I.check:I.pencil)+'</button>' : '')+
     '<button class="iconbtn" data-a="work-menu">'+I.dots+'</button>';
 
@@ -310,6 +320,58 @@ function renderTrack(){
     '<button class="btn ghost" data-a="i-sets">セット</button>';
 }
 
+/* ---------------- search ---------------- */
+function searchHits(q){
+  const s = q.trim().toLowerCase();
+  if (!s) return [];
+  const hit = n => String(n).toLowerCase().indexOf(s) >= 0;
+  const scope = view.workId ? data.works.filter(w => w.id === view.workId) : data.works;
+  const out = [];
+  scope.forEach(w => {
+    if (!view.workId && hit(w.title)) out.push({ kind:"work", w:w });
+    w.tracks.forEach(t => {
+      if (hit(t.name)) out.push({ kind:"track", w:w, t:t });
+      t.items.forEach(it => { if (hit(it.name)) out.push({ kind:"item", w:w, t:t, it:it }); });
+    });
+  });
+  return out.slice(0, 60);
+}
+function renderSearchResults(){
+  const hits = searchHits(view.q || "");
+  if (!(view.q || "").trim()){
+    $view.innerHTML = '<div class="empty"><h2>探す</h2><p>作品名・トラック名・項目名から探せます。</p></div>';
+    return;
+  }
+  if (!hits.length){
+    $view.innerHTML = '<div class="empty"><h2>見つかりません</h2><p>別の言葉で試してください。</p></div>';
+    return;
+  }
+  $view.innerHTML = '<div class="strip"><span>'+hits.length+' 件</span></div>' + hits.map((h,i) => {
+    const label = h.kind === "work" ? "作品" : h.kind === "track" ? "トラック" : "項目";
+    const name = h.kind === "work" ? h.w.title : h.kind === "track" ? h.t.name : h.it.name;
+    const path = h.kind === "work" ? h.w.tracks.length+" トラック"
+      : h.kind === "track" ? esc(h.w.title)+" ・ "+trackLine(h.t)
+      : esc(h.w.title)+" ／ "+esc(h.t.name);
+    const num = h.kind === "item" ? '<div class="count'+(h.it.count?"":" zero")+'">'+h.it.count+'</div>' : '<div class="chev">'+I.chev+'</div>';
+    return '<div class="row"><button class="tap" data-a="hit" data-i="'+i+'">'+
+      '<div class="name">'+esc(name)+'<div class="sub">'+label+' ・ '+path+'</div></div>'+num+'</button></div>';
+  }).join("");
+  lastHits = hits;
+}
+let lastHits = [];
+function renderSearch(){
+  if (!document.getElementById("q")){
+    $top.innerHTML =
+      '<button class="iconbtn" data-a="go-back">'+I.back+'</button>'+
+      '<div class="grow"><input class="searchfield" id="q" placeholder="'+(view.workId ? "この作品の中を探す" : "作品・トラック・項目を探す")+'" value="'+esc(view.q||"")+'"></div>';
+    const f = document.getElementById("q");
+    f.addEventListener("input", function(){ view.q = f.value; renderSearchResults(); });
+    setTimeout(function(){ f.focus(); }, 80);
+  }
+  renderSearchResults();
+  $bottom.innerHTML = "";
+}
+
 /* ---------------- counting ---------------- */
 let undoRef = null, toastTimer = null;
 const $toast = document.getElementById("toast");
@@ -363,7 +425,7 @@ if (vv){ vv.addEventListener("resize", syncSheet); vv.addEventListener("scroll",
    opening a sheet pushes one entry. */
 let sheetEntry = false, pendingPop = false;
 const stateOf = sheet => ({ tc:1, sheet:!!sheet,
-  view:{ page:view.page, workId:view.workId, trackId:view.trackId } });
+  view:{ page:view.page, workId:view.workId, trackId:view.trackId, q:view.q || "" } });
 
 function closeSheetDOM(){ $scrim.innerHTML=""; $scrim.className=""; $scrim.style.height=""; $scrim.style.top=""; }
 function closeSheet(){
@@ -402,7 +464,7 @@ window.addEventListener("popstate", function(e){
   if (sheetOpen()) closeSheetDOM();
   sheetEntry = false; pendingPop = false;
   const v = (e.state && e.state.view) || { page:"works", workId:null, trackId:null };
-  view = { page:v.page || "works", workId:v.workId || null, trackId:v.trackId || null, edit:false };
+  view = { page:v.page || "works", workId:v.workId || null, trackId:v.trackId || null, q:v.q || "", edit:false };
   render();
 });
 
@@ -436,12 +498,12 @@ function confirmSheet(title, note, okLabel, onOk){
 function addTrack(name){
   const w = work();
   const t = { id:uid(), name, items:[] };
-  w.tracks.push(t); remember("namePresets", name); save();
+  insert(w.tracks, t); remember("namePresets", name); save();
   nav({ page:"track", workId:w.id, trackId:t.id, edit:false });
 }
 function addItem(name){
   const t = track();
-  t.items.push({ id:uid(), name, count:0 });
+  insert(t.items, { id:uid(), name, count:0 });
   remember("itemPresets", name); save(); render();
 }
 
@@ -475,6 +537,7 @@ function trackSetsSheet(){
 function mainMenu(){
   openSheet('<h3>設定</h3>'+
     '<div class="label">バージョン '+VERSION+'</div>'+
+    '<button class="menuitem" data-a="toggle-newtop">追加した項目の並び<span class="m">'+(data.newTop === false ? "下に追加" : "上に追加")+'</span></button>'+
     '<button class="menuitem" data-a="p-manage" data-l="namePresets">よく使うトラック名<span class="m">'+data.namePresets.length+'</span></button>'+
     '<button class="menuitem" data-a="p-manage" data-l="itemPresets">よく使う項目名<span class="m">'+data.itemPresets.length+'</span></button>'+
     '<button class="menuitem" data-a="export">データを書き出す<span class="m">バックアップ</span></button>'+
@@ -543,6 +606,11 @@ document.addEventListener("click", e => {
   switch(a){
     case "undo": undo(); break;
     case "go-back": goBack(); break;
+    case "search": nav({ page:"search", workId:null, trackId:null, q:"", edit:false }); break;
+    case "search-work": nav({ page:"search", workId:w.id, trackId:null, q:"", edit:false }); break;
+    case "hit": { const h = lastHits[i]; if (!h) break;
+        if (h.kind === "work") nav({ page:"work", workId:h.w.id, trackId:null, q:"", edit:false });
+        else nav({ page:"track", workId:h.w.id, trackId:h.t.id, q:"", edit:false }); } break;
     case "toggle-edit": view.edit = !view.edit; render(); break;
     case "menu": mainMenu(); break;
     case "work-menu": workMenu(); break;
@@ -555,7 +623,7 @@ document.addEventListener("click", e => {
 
     /* works */
     case "w-add": askText({ title:"作品を追加", placeholder:"作品タイトル", ok:"追加する", onSubmit:v => {
-        const nw = { id:uid(), title:v, tracks:[] }; data.works.push(nw); save();
+        const nw = { id:uid(), title:v, tracks:[] }; insert(data.works, nw); save();
         nav({ page:"work", workId:nw.id, trackId:null, edit:false }); }}); break;
     case "w-rename": askText({ title:"タイトルを変更", value:data.works[i].title,
         onSubmit:v => { data.works[i].title = v; save(); render(); }}); break;
@@ -601,7 +669,7 @@ document.addEventListener("click", e => {
     /* item sets */
     case "i-sets": itemSetsSheet(); break;
     case "iset-apply": { const s = data.itemSets[i]; closeSheet();
-        s.items.forEach(n => { if (!t.items.some(x=>x.name===n)){ t.items.push({id:uid(),name:n,count:0}); remember("itemPresets", n); } });
+        insertMany(t.items, s.items.filter(n => !t.items.some(x=>x.name===n)).map(n => { remember("itemPresets", n); return {id:uid(),name:n,count:0}; }));
         save(); render(); showToast("項目を追加しました", false); } break;
     case "iset-save": closeSheet(); askText({ title:"項目セットを保存", placeholder:"セット名", value:t.name,
         onSubmit:v => { data.itemSets.push({ id:uid(), name:v, items:t.items.map(x=>x.name) }); save(); showToast("項目セットを保存しました", false); }}); break;
@@ -613,10 +681,10 @@ document.addEventListener("click", e => {
     /* track structure sets */
     case "t-sets": trackSetsSheet(); break;
     case "set-apply": { const s = data.sets[i]; closeSheet();
-        s.tracks.forEach(st => {
-          w.tracks.push({ id:uid(), name:st.name, items:(st.items||[]).map(n => ({id:uid(),name:n,count:0})) });
+        insertMany(w.tracks, s.tracks.map(st => {
           remember("namePresets", st.name); (st.items||[]).forEach(n => remember("itemPresets", n));
-        });
+          return { id:uid(), name:st.name, items:(st.items||[]).map(n => ({id:uid(),name:n,count:0})) };
+        }));
         save(); render(); showToast(s.tracks.length+" トラックを追加しました", false); } break;
     case "set-save": closeSheet(); askText({ title:"構成を保存", placeholder:"構成名", value:w.title,
         onSubmit:v => { data.sets.push({ id:uid(), name:v, tracks:w.tracks.map(x => ({ name:x.name, items:x.items.map(y=>y.name) })) });
@@ -627,6 +695,7 @@ document.addEventListener("click", e => {
     case "set-del": data.sets.splice(i,1); save(); trackSetsSheet(); break;
 
     /* presets & data */
+    case "toggle-newtop": data.newTop = (data.newTop === false); save(); mainMenu(); break;
     case "p-manage": presetManage(btn.dataset.l); break;
     case "p-del": data[btn.dataset.l].splice(i,1); save(); presetManage(btn.dataset.l); break;
     case "p-add": { const l = btn.dataset.l; askText({ title:"名前を登録", ok:"登録する",
@@ -639,7 +708,7 @@ document.addEventListener("click", e => {
 
 /* ---------------- migration & boot ---------------- */
 function migrate(o){
-  const d = { v:3, works:o.works||[], namePresets:o.namePresets||[], itemPresets:o.itemPresets||[],
+  const d = { v:3, newTop:o.newTop !== false, works:o.works||[], namePresets:o.namePresets||[], itemPresets:o.itemPresets||[],
               sets:o.sets||[], itemSets:o.itemSets||[] };
   d.works.forEach(w => {
     const workItems = Array.isArray(w.items) ? w.items : null;      // older layout
