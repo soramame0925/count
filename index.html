@@ -140,6 +140,7 @@
 <script>
 (function(){
 "use strict";
+const VERSION = 7;
 
 /* ---------------- storage ---------------- */
 const KEY = "track-counter-v1";
@@ -158,7 +159,7 @@ const store = {
   }
 };
 
-/* data: works[] -> tracks[] -> items[] {name, count} */
+/* works[] -> tracks[] -> items[] {name, count} */
 let data = { v:3, works:[], namePresets:[], itemPresets:[], sets:[], itemSets:[] };
 let view = { page:"works", workId:null, trackId:null, edit:false };
 let saveTimer = null;
@@ -171,7 +172,6 @@ const track = () => { const w = work(); return w && w.tracks.find(t => t.id === 
 function buzz(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
 function remember(list, name){ data[list] = [name].concat((data[list]||[]).filter(n => n !== name)).slice(0,40); }
 
-/* totals grouped by item name */
 function sumByName(tracks){
   const m = [];
   tracks.forEach(t => t.items.forEach(it => {
@@ -181,9 +181,7 @@ function sumByName(tracks){
   return m;
 }
 const fmtItems = list => list.map(x => esc(x.name)+' <em>'+x.n+'</em>').join(" ・ ");
-const trackLine = t => t.items.length
-  ? fmtItems(t.items.map(i => ({ name:i.name, n:i.count })))
-  : "項目なし";
+const trackLine = t => t.items.length ? fmtItems(t.items.map(i => ({ name:i.name, n:i.count }))) : "項目なし";
 
 /* ---------------- icons ---------------- */
 const I = {
@@ -204,7 +202,7 @@ const $view = document.getElementById("view");
 const $bottom = document.getElementById("bottom");
 
 function render(){
-  if (view.page === "track" && !track()) view.page = work() ? "work" : "works";
+  if (view.page === "track" && !track()) view = { page:(work() ? "work" : "works"), workId:work()?view.workId:null, trackId:null, edit:false };
   if (view.page === "work" && !work()) view = { page:"works", workId:null, trackId:null, edit:false };
   if (view.page === "works") renderWorks();
   else if (view.page === "work") renderWork();
@@ -245,7 +243,7 @@ function renderWorks(){
 function renderWork(){
   const w = work();
   $top.innerHTML =
-    '<button class="iconbtn" data-a="home">'+I.back+'</button>'+
+    '<button class="iconbtn" data-a="go-back">'+I.back+'</button>'+
     '<div class="grow"><div class="eyebrow">'+w.tracks.length+' TRACKS</div><div class="title">'+esc(w.title)+'</div></div>'+
     (w.tracks.length ? '<button class="iconbtn'+(view.edit?" on":"")+'" data-a="toggle-edit">'+(view.edit?I.check:I.pencil)+'</button>' : '')+
     '<button class="iconbtn" data-a="work-menu">'+I.dots+'</button>';
@@ -280,7 +278,7 @@ function renderWork(){
 function renderTrack(){
   const w = work(), t = track();
   $top.innerHTML =
-    '<button class="iconbtn" data-a="back-work">'+I.back+'</button>'+
+    '<button class="iconbtn" data-a="go-back">'+I.back+'</button>'+
     '<div class="grow"><div class="eyebrow">'+esc(w.title)+'</div><div class="title">'+esc(t.name)+'</div></div>'+
     (t.items.length ? '<button class="iconbtn'+(view.edit?" on":"")+'" data-a="toggle-edit">'+(view.edit?I.check:I.pencil)+'</button>' : '')+
     '<button class="iconbtn" data-a="track-menu">'+I.dots+'</button>';
@@ -350,18 +348,22 @@ function undo(){
 /* ---------------- sheet (keyboard aware) ---------------- */
 const $scrim = document.getElementById("scrim");
 const vv = window.visualViewport;
+const sheetOpen = () => !!$scrim.className;
 function syncSheet(){
-  if (!$scrim.className) return;
+  if (!sheetOpen()) return;
   if (vv){ $scrim.style.height = vv.height + "px"; $scrim.style.top = vv.offsetTop + "px"; }
   const sheet = $scrim.querySelector(".sheet");
   if (sheet) sheet.classList.toggle("padbottom", !vv || vv.height >= window.innerHeight - 40);
 }
 if (vv){ vv.addEventListener("resize", syncSheet); vv.addEventListener("scroll", syncSheet); }
-/* ---------------- back gesture: one history entry per screen ---------------- */
-let sheetEntry = false, pendingPop = false, suppressPop = 0, suppressTimer = null;
-function suppress(n){ suppressPop += n; clearTimeout(suppressTimer); suppressTimer = setTimeout(function(){ suppressPop = 0; }, 600); }
-const sheetOpen = () => !!$scrim.className;
-function pushEntry(kind){ try{ history.pushState({ tc:kind }, ""); }catch(e){} }
+
+/* ---------------- back gesture ----------------
+   Each history entry stores the screen it belongs to, so a back press simply
+   restores whatever that entry recorded. Going deeper pushes one entry;
+   opening a sheet pushes one entry. */
+let sheetEntry = false, pendingPop = false;
+const stateOf = sheet => ({ tc:1, sheet:!!sheet,
+  view:{ page:view.page, workId:view.workId, trackId:view.trackId } });
 
 function closeSheetDOM(){ $scrim.innerHTML=""; $scrim.className=""; $scrim.style.height=""; $scrim.style.top=""; }
 function closeSheet(){
@@ -369,8 +371,8 @@ function closeSheet(){
   if (sheetEntry && !pendingPop){
     pendingPop = true;
     setTimeout(function(){
-      if (!pendingPop) return;               // another sheet or a page took over the entry
-      pendingPop = false; sheetEntry = false; suppress(1);
+      if (!pendingPop) return;              // a new sheet or a new screen took the entry over
+      pendingPop = false; sheetEntry = false;
       try{ history.back(); }catch(e){}
     }, 0);
   }
@@ -379,30 +381,31 @@ function openSheet(html, onMount){
   $scrim.className = "scrim";
   $scrim.innerHTML = '<div class="sheet"><div class="handle"></div>'+html+'</div>';
   $scrim.onclick = e => { if (e.target === $scrim) closeSheet(); };
-  if (pendingPop) pendingPop = false;        // reuse the entry of the sheet just closed
-  else if (!sheetEntry){ pushEntry("s"); sheetEntry = true; }
+  if (pendingPop) pendingPop = false;       // reuse the entry of the sheet just closed
+  else if (!sheetEntry){ try{ history.pushState(stateOf(true), ""); sheetEntry = true; }catch(e){} }
   syncSheet();
   if (onMount) onMount($scrim.querySelector(".sheet"));
 }
-/* move to a deeper screen */
-function goPage(nv){
-  if (pendingPop){ pendingPop = false; sheetEntry = false; try{ history.replaceState({tc:"p"}, ""); }catch(e){} }
-  else pushEntry("p");
+/* move to another screen */
+function nav(nv){
+  const reuse = pendingPop;
+  pendingPop = false; if (reuse) sheetEntry = false;
   view = nv; render(); window.scrollTo(0,0);
+  try{ reuse ? history.replaceState(stateOf(false), "") : history.pushState(stateOf(false), ""); }catch(e){}
 }
-/* move up a level after deleting the current screen */
-function upPage(nv){
-  const n = pendingPop ? 2 : 1;
-  pendingPop = false; sheetEntry = false;
-  view = nv; render();
-  suppress(1); try{ history.go(-n); }catch(e){}
+/* step back one screen */
+function goBack(){
+  if (pendingPop){ pendingPop = false; sheetEntry = false; }
+  try{ history.back(); }catch(e){}
 }
-window.addEventListener("popstate", function(){
-  if (suppressPop > 0){ suppressPop--; return; }
-  if (sheetOpen()){ sheetEntry = false; pendingPop = false; closeSheetDOM(); return; }
-  if (view.page === "track"){ view = { page:"work", workId:view.workId, trackId:null, edit:false }; render(); return; }
-  if (view.page === "work"){ view = { page:"works", workId:null, trackId:null, edit:false }; render(); return; }
+window.addEventListener("popstate", function(e){
+  if (sheetOpen()) closeSheetDOM();
+  sheetEntry = false; pendingPop = false;
+  const v = (e.state && e.state.view) || { page:"works", workId:null, trackId:null };
+  view = { page:v.page || "works", workId:v.workId || null, trackId:v.trackId || null, edit:false };
+  render();
 });
+
 function askText(o){
   const chips = (o.chips && o.chips.length)
     ? '<div class="label">'+esc(o.chipLabel || "よく使う名前")+'</div><div class="chips">'+
@@ -434,7 +437,7 @@ function addTrack(name){
   const w = work();
   const t = { id:uid(), name, items:[] };
   w.tracks.push(t); remember("namePresets", name); save();
-  goPage({ page:"track", workId:w.id, trackId:t.id, edit:false });
+  nav({ page:"track", workId:w.id, trackId:t.id, edit:false });
 }
 function addItem(name){
   const t = track();
@@ -471,7 +474,7 @@ function trackSetsSheet(){
 /* ---------------- menus ---------------- */
 function mainMenu(){
   openSheet('<h3>設定</h3>'+
-    '<div class="label">バージョン 5</div>'+
+    '<div class="label">バージョン '+VERSION+'</div>'+
     '<button class="menuitem" data-a="p-manage" data-l="namePresets">よく使うトラック名<span class="m">'+data.namePresets.length+'</span></button>'+
     '<button class="menuitem" data-a="p-manage" data-l="itemPresets">よく使う項目名<span class="m">'+data.itemPresets.length+'</span></button>'+
     '<button class="menuitem" data-a="export">データを書き出す<span class="m">バックアップ</span></button>'+
@@ -521,8 +524,9 @@ function importSheet(){
         try{
           const o = JSON.parse(el.querySelector("#ta").value.trim());
           if (!o || !Array.isArray(o.works)) throw 0;
-          data = migrate(o); closeSheet();
-          save(); upPage({ page:"works", workId:null, trackId:null, edit:false }); showToast("読み込みました", false);
+          data = migrate(o); save(); closeSheet();
+          nav({ page:"works", workId:null, trackId:null, edit:false });
+          showToast("読み込みました", false);
         }catch(e){ el.querySelector("#go").textContent = "形式が違います。確認してください"; }
       };
     });
@@ -538,14 +542,13 @@ document.addEventListener("click", e => {
 
   switch(a){
     case "undo": undo(); break;
-    case "home": history.back(); break;
-    case "back-work": history.back(); break;
+    case "go-back": goBack(); break;
     case "toggle-edit": view.edit = !view.edit; render(); break;
     case "menu": mainMenu(); break;
     case "work-menu": workMenu(); break;
     case "track-menu": trackMenu(); break;
-    case "open-work": goPage({ page:"work", workId:data.works[i].id, trackId:null, edit:false }); break;
-    case "open-track": goPage({ page:"track", workId:w.id, trackId:w.tracks[i].id, edit:false }); break;
+    case "open-work": nav({ page:"work", workId:data.works[i].id, trackId:null, edit:false }); break;
+    case "open-track": nav({ page:"track", workId:w.id, trackId:w.tracks[i].id, edit:false }); break;
 
     case "inc": bump(i, 1); break;
     case "dec": bump(i, -1); break;
@@ -553,7 +556,7 @@ document.addEventListener("click", e => {
     /* works */
     case "w-add": askText({ title:"作品を追加", placeholder:"作品タイトル", ok:"追加する", onSubmit:v => {
         const nw = { id:uid(), title:v, tracks:[] }; data.works.push(nw); save();
-        goPage({ page:"work", workId:nw.id, trackId:null, edit:false }); }}); break;
+        nav({ page:"work", workId:nw.id, trackId:null, edit:false }); }}); break;
     case "w-rename": askText({ title:"タイトルを変更", value:data.works[i].title,
         onSubmit:v => { data.works[i].title = v; save(); render(); }}); break;
     case "w-rename-cur": closeSheet(); askText({ title:"タイトルを変更", value:w.title,
@@ -561,7 +564,7 @@ document.addEventListener("click", e => {
     case "w-del": confirmSheet("「"+data.works[i].title+"」を削除", "トラックと記録も消えます。", "削除する",
         () => { data.works.splice(i,1); save(); render(); }); break;
     case "w-del-cur": closeSheet(); confirmSheet("「"+w.title+"」を削除", "トラックと記録も消えます。", "削除する",
-        () => { data.works = data.works.filter(x=>x.id!==w.id); save(); upPage({page:"works",workId:null,trackId:null,edit:false}); }); break;
+        () => { data.works = data.works.filter(x=>x.id!==w.id); save(); goBack(); }); break;
     case "w-reset-cur": closeSheet(); confirmSheet("カウントを0に戻す", "「"+w.title+"」のすべての項目が0になります。", "0に戻す",
         () => { w.tracks.forEach(x => x.items.forEach(it => it.count = 0)); save(); render(); }); break;
     case "w-up": [data.works[i-1],data.works[i]]=[data.works[i],data.works[i-1]]; save(); render(); break;
@@ -580,7 +583,7 @@ document.addEventListener("click", e => {
     case "t-del": confirmSheet("「"+w.tracks[i].name+"」を削除", "項目と記録も消えます。", "削除する",
         () => { w.tracks.splice(i,1); save(); render(); }); break;
     case "t-del-cur": closeSheet(); confirmSheet("「"+t.name+"」を削除", "項目と記録も消えます。", "削除する",
-        () => { w.tracks = w.tracks.filter(x=>x.id!==t.id); save(); upPage({page:"work",workId:w.id,trackId:null,edit:false}); }); break;
+        () => { w.tracks = w.tracks.filter(x=>x.id!==t.id); save(); goBack(); }); break;
     case "t-up": [w.tracks[i-1],w.tracks[i]]=[w.tracks[i],w.tracks[i-1]]; save(); render(); break;
     case "t-down": [w.tracks[i+1],w.tracks[i]]=[w.tracks[i],w.tracks[i+1]]; save(); render(); break;
 
@@ -605,7 +608,7 @@ document.addEventListener("click", e => {
     case "iset-manage": openSheet('<h3>項目セットを削除</h3>'+
         (data.itemSets.length ? '<div class="chips">'+data.itemSets.map((s,k)=>'<button class="chip x" data-a="iset-del" data-i="'+k+'">'+esc(s.name)+' ✕</button>').join("")+'</div>'
         : '<div class="label">まだありません。</div>')); break;
-    case "iset-del": data.itemSets.splice(i,1); save(); closeSheet(); itemSetsSheet(); break;
+    case "iset-del": data.itemSets.splice(i,1); save(); itemSetsSheet(); break;
 
     /* track structure sets */
     case "t-sets": trackSetsSheet(); break;
@@ -621,7 +624,7 @@ document.addEventListener("click", e => {
     case "set-manage": openSheet('<h3>構成を削除</h3>'+
         (data.sets.length ? '<div class="chips">'+data.sets.map((s,k)=>'<button class="chip x" data-a="set-del" data-i="'+k+'">'+esc(s.name)+' ✕</button>').join("")+'</div>'
         : '<div class="label">まだありません。</div>')); break;
-    case "set-del": data.sets.splice(i,1); save(); closeSheet(); trackSetsSheet(); break;
+    case "set-del": data.sets.splice(i,1); save(); trackSetsSheet(); break;
 
     /* presets & data */
     case "p-manage": presetManage(btn.dataset.l); break;
@@ -639,12 +642,15 @@ function migrate(o){
   const d = { v:3, works:o.works||[], namePresets:o.namePresets||[], itemPresets:o.itemPresets||[],
               sets:o.sets||[], itemSets:o.itemSets||[] };
   d.works.forEach(w => {
-    const workItems = Array.isArray(w.items) ? w.items : null;   // v2 layout
+    const workItems = Array.isArray(w.items) ? w.items : null;      // older layout
     (w.tracks||[]).forEach(t => {
-      if (Array.isArray(t.items)) { t.items.forEach(x => { if(!x.id) x.id = uid(); if(typeof x.count!=="number") x.count = 0; }); return; }
-      if (workItems && t.counts){                                 // v2 -> v3
+      if (Array.isArray(t.items)){
+        t.items.forEach(x => { if (!x.id) x.id = uid(); if (typeof x.count !== "number") x.count = 0; });
+        return;
+      }
+      if (workItems && t.counts){
         t.items = workItems.map(x => ({ id:uid(), name:x.name, count:(t.counts||{})[x.id] || 0 }));
-      } else if (typeof t.count === "number"){                    // v1 -> v3
+      } else if (typeof t.count === "number"){
         t.items = [{ id:uid(), name:"回数", count:t.count }];
       } else {
         t.items = [];
@@ -661,6 +667,7 @@ function migrate(o){
   const saved = await store.load();
   if (saved && Array.isArray(saved.works)) data = migrate(saved);
   render();
+  try{ history.replaceState(stateOf(false), ""); }catch(e){}
 })();
 })();
 </script>

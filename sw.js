@@ -1,4 +1,4 @@
-const CACHE = "track-counter-v5";
+const CACHE = "track-counter-v7";
 const ASSETS = [
   "./",
   "./index.html",
@@ -20,13 +20,28 @@ self.addEventListener("activate", e => {
   );
 });
 
+/* The app shell is fetched from the network first, so a new version shows up
+   on the next launch. Everything else is served from cache first. */
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
+  const isShell = e.request.mode === "navigate" || /\/(index\.html)?$/.test(new URL(e.request.url).pathname);
+
+  if (isShell){
+    e.respondWith(
+      fetch(e.request).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+        return res;
+      }).catch(() => caches.match(e.request).then(hit => hit || caches.match("./index.html")))
+    );
+    return;
+  }
+
   e.respondWith(
     caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
       return res;
-    }).catch(() => caches.match("./index.html")))
+    }))
   );
 });
