@@ -209,6 +209,7 @@ function render(){
   if (view.page === "works") renderWorks();
   else if (view.page === "work") renderWork();
   else renderTrack();
+  syncNav();
 }
 
 function renderWorks(){
@@ -362,9 +363,26 @@ function openSheet(html, onMount){
   $scrim.className = "scrim";
   $scrim.innerHTML = '<div class="sheet"><div class="handle"></div>'+html+'</div>';
   $scrim.onclick = e => { if (e.target === $scrim) closeSheet(); };
-  syncSheet();
+  syncSheet(); syncNav();
   if (onMount) onMount($scrim.querySelector(".sheet"));
 }
+
+/* ---------------- Android back gesture ---------------- */
+let armed = 0, exitGuard = false;
+const sheetOpen = () => !!$scrim.className;
+const navDepth = () => (view.page !== "works" ? 1 : 0) + (sheetOpen() ? 1 : 0);
+function syncNav(){
+  if (armed === 0 && navDepth() > 0){
+    try{ history.pushState({ tc:1 }, ""); armed = 1; }catch(e){}
+  }
+}
+window.addEventListener("popstate", function(){
+  armed = 0;
+  if (sheetOpen()){ closeSheet(); syncNav(); return; }
+  if (view.page === "track"){ view = { page:"work", workId:view.workId, trackId:null, edit:false }; render(); return; }
+  if (view.page === "work"){ view = { page:"works", workId:null, trackId:null, edit:false }; render(); return; }
+  if (!exitGuard){ exitGuard = true; setTimeout(()=>{ exitGuard = false; }, 600); history.back(); }
+});
 function askText(o){
   const chips = (o.chips && o.chips.length)
     ? '<div class="label">'+esc(o.chipLabel || "よく使う名前")+'</div><div class="chips">'+
