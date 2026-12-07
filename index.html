@@ -103,6 +103,13 @@
     color:var(--text);padding:0 16px;font-size:17px;margin-bottom:12px;flex:none}
   .field:focus{outline:none;border-color:var(--amber)}
   textarea.field{height:140px;padding:12px 14px;font-family:var(--mono);font-size:12px;line-height:1.5;resize:none}
+  .fieldwrap{position:relative;flex:none}
+  .fieldwrap .field{padding-right:52px}
+  .clearbtn{position:absolute;right:4px;top:0;width:48px;height:52px;display:grid;place-items:center;
+    color:var(--muted);font-size:17px;border-radius:14px}
+  .clearbtn:active{color:var(--text)}
+  .labelrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .linkbtn{color:var(--amber);font-size:13px;font-weight:700;padding:6px 2px;flex:none}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
   .chip{padding:9px 14px;border-radius:999px;font-size:14px;background:var(--panel-2);
     border:1px solid var(--line);color:var(--text);max-width:100%;overflow:hidden;
@@ -143,7 +150,7 @@
 <script>
 (function(){
 "use strict";
-const VERSION = 8;
+const VERSION = 9;
 
 /* ---------------- storage ---------------- */
 const KEY = "track-counter-v1";
@@ -468,24 +475,51 @@ window.addEventListener("popstate", function(e){
   render();
 });
 
+let chipEdit = false;
 function askText(o){
-  const chips = (o.chips && o.chips.length)
-    ? '<div class="label">'+esc(o.chipLabel || "よく使う名前")+'</div><div class="chips">'+
-      o.chips.map((c,i)=>'<button class="chip" data-chip="'+i+'">'+esc(c)+'</button>').join("")+'</div>' : "";
-  openSheet(
-    '<h3>'+esc(o.title)+'</h3>'+
-    '<input class="field" id="tf" placeholder="'+esc(o.placeholder||"")+'" value="'+esc(o.value||"")+'">'+
-    '<button class="btn" id="ok">'+esc(o.ok||"保存")+'</button>'+chips,
-    el => {
-      const f = el.querySelector("#tf");
-      const done = () => { const v = f.value.trim(); if(!v) return; closeSheet(); o.onSubmit(v); };
-      el.querySelector("#ok").onclick = done;
-      f.addEventListener("keydown", e => { if (e.key === "Enter") done(); });
-      f.addEventListener("focus", () => setTimeout(syncSheet, 250));
-      el.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => { closeSheet(); o.onSubmit(o.chips[+b.dataset.chip]); });
-      setTimeout(()=>{ f.focus(); syncSheet(); }, 80);
-    }
-  );
+  const avail = () => (o.chipList ? (data[o.chipList] || []) : (o.chips || []))
+    .filter(n => !(o.exclude || []).some(x => x === n));
+
+  function build(){
+    const cs = avail();
+    const chipsHtml = cs.length
+      ? '<div class="label labelrow"><span>'+esc(o.chipLabel || "よく使う名前")+'</span>'+
+        (o.chipList ? '<button class="linkbtn" id="chipedit">'+(chipEdit ? "完了" : "候補を消す")+'</button>' : '')+
+        '</div><div class="chips">'+
+        cs.map((c,i)=>'<button class="chip'+(chipEdit?" x":"")+'" data-chip="'+i+'">'+esc(c)+(chipEdit?" ✕":"")+'</button>').join("")+
+        '</div>'
+      : "";
+    openSheet(
+      '<h3>'+esc(o.title)+'</h3>'+
+      '<div class="fieldwrap">'+
+        '<input class="field" id="tf" autocomplete="off" autocorrect="off" spellcheck="false" '+
+        'placeholder="'+esc(o.placeholder||"")+'" value="'+esc(o.value||"")+'">'+
+        '<button class="clearbtn" id="cl" aria-label="入力を消す">✕</button>'+
+      '</div>'+
+      '<button class="btn" id="ok">'+esc(o.ok||"保存")+'</button>'+chipsHtml,
+      el => {
+        const f = el.querySelector("#tf");
+        const done = () => { const v = f.value.trim(); if(!v) return; closeSheet(); o.onSubmit(v); };
+        el.querySelector("#ok").onclick = done;
+        el.querySelector("#cl").onclick = () => { f.value = ""; f.focus(); };
+        f.addEventListener("keydown", e => { if (e.key === "Enter") done(); });
+        f.addEventListener("focus", () => setTimeout(syncSheet, 250));
+        const ce = el.querySelector("#chipedit");
+        if (ce) ce.onclick = () => { chipEdit = !chipEdit; o.value = f.value; build(); };
+        el.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => {
+          const name = cs[+b.dataset.chip];
+          if (chipEdit && o.chipList){
+            data[o.chipList] = (data[o.chipList]||[]).filter(n => n !== name);
+            save(); o.value = f.value; build(); return;
+          }
+          closeSheet(); o.onSubmit(name);
+        });
+        setTimeout(()=>{ if (!chipEdit) f.focus(); syncSheet(); }, 80);
+      }
+    );
+  }
+  chipEdit = false;
+  build();
 }
 function confirmSheet(title, note, okLabel, onOk){
   openSheet('<h3>'+esc(title)+'</h3>'+(note?'<div class="label">'+esc(note)+'</div>':"")+
@@ -640,10 +674,10 @@ document.addEventListener("click", e => {
 
     /* tracks */
     case "t-add": askText({ title:"トラックを追加", placeholder:"トラック名", ok:"追加する",
-        chips:data.namePresets, chipLabel:"よく使うトラック名", onSubmit:addTrack }); break;
-    case "t-rename": askText({ title:"トラック名を変更", value:w.tracks[i].name, chips:data.namePresets,
+        chipList:"namePresets", chipLabel:"よく使うトラック名", onSubmit:addTrack }); break;
+    case "t-rename": askText({ title:"トラック名を変更", value:w.tracks[i].name, chipList:"namePresets", chipLabel:"よく使うトラック名",
         onSubmit:v => { w.tracks[i].name = v; remember("namePresets", v); save(); render(); }}); break;
-    case "t-rename-cur": closeSheet(); askText({ title:"トラック名を変更", value:t.name, chips:data.namePresets,
+    case "t-rename-cur": closeSheet(); askText({ title:"トラック名を変更", value:t.name, chipList:"namePresets", chipLabel:"よく使うトラック名",
         onSubmit:v => { t.name = v; remember("namePresets", v); save(); render(); }}); break;
     case "t-reset": w.tracks[i].items.forEach(it => it.count = 0); save(); render(); break;
     case "t-reset-cur": closeSheet(); confirmSheet("「"+t.name+"」を0に戻す", "このトラックの項目がすべて0になります。", "0に戻す",
@@ -657,8 +691,8 @@ document.addEventListener("click", e => {
 
     /* items */
     case "i-add": askText({ title:"項目を追加", placeholder:"例: 耳かき", ok:"追加する",
-        chips:data.itemPresets.filter(n => !t.items.some(x=>x.name===n)), chipLabel:"よく使う項目名", onSubmit:addItem }); break;
-    case "i-rename": askText({ title:"項目名を変更", value:t.items[i].name, chips:data.itemPresets,
+        chipList:"itemPresets", exclude:t.items.map(x=>x.name), chipLabel:"よく使う項目名", onSubmit:addItem }); break;
+    case "i-rename": askText({ title:"項目名を変更", value:t.items[i].name, chipList:"itemPresets", chipLabel:"よく使う項目名",
         onSubmit:v => { t.items[i].name = v; remember("itemPresets", v); save(); render(); }}); break;
     case "i-reset": t.items[i].count = 0; save(); render(); break;
     case "i-del": confirmSheet("項目「"+t.items[i].name+"」を削除", t.items[i].count+" 回の記録も消えます。", "削除する",
